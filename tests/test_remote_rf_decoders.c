@@ -728,7 +728,10 @@ int main(void) {
         memcpy(&mode[2], "A.F.D. Multi", 12);
         memcpy(&signal[2], "Dolby D+ 5.1", 12);
         memcpy(&stale[2], "Stereo", 6);
+        while (recv(s_hub, discard, sizeof(discard), MSG_DONTWAIT) > 0) {}
         hub(RF_MSG_RECEIVER_INFO, RF_FLAG_ACK_REQ, level, 25);
+        uint8_t ack[32] = {0};
+        CHECK(recv(s_hub, ack, sizeof(ack), MSG_DONTWAIT) >= 32 && ack[5] == RF_MSG_ACK, "receiver info was not acknowledged (type 0x%02X)", ack[5]);
         hub(RF_MSG_RECEIVER_INFO, RF_FLAG_ACK_REQ, stale, 25);
         hub(RF_MSG_RECEIVER_INFO, RF_FLAG_ACK_REQ, mode, 25);
         hub(RF_MSG_RECEIVER_INFO, RF_FLAG_ACK_REQ, signal, 25);

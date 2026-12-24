@@ -1506,9 +1506,27 @@ static void test_report_media(void) {
     CHECK(cJSON_GetArraySize(au) == 0, "a device that reports no sound state is not in hub_rf's list");
     cJSON_Delete(au);
     now += 2000;
-    CHECK(rep(502, 4, "[{\"device\": \"1\", \"available\": true, \"power\": \"off\", \"volume\": 0.45}]", now) == 200, "off with a volume");
+    CHECK(rep(502, 4, "[{\"device\": \"1\", \"available\": true, \"power\": \"on\", \"volume\": 0.45}]", now) == 200, "on with a volume");
+    write_audio_file(); /* device_state_tick() calls it: tests/test_device_state_reports.py */
+    char file[128] = "";
+    FILE *af = fopen(DS_AUDIO_FILE, "r");
+    if (af) {
+        file[fread(file, 1, sizeof(file) - 1, af)] = '\0';
+        fclose(af);
+    }
+    CHECK(strcmp(file, "[{\"device\":\"1\",\"volume\":0.45}]") == 0, "the file holds the list (%s)", file);
+    now += 2000;
+    g_audio_dirty = 0;
+    CHECK(rep(502, 5, "[{\"device\": \"1\", \"available\": true, \"power\": \"off\", \"volume\": 0.45}]", now) == 200 && g_audio_dirty,
+          "off with the same volume: the file is written again");
     au = ds_audio_locked();
     CHECK(cJSON_GetArraySize(au) == 0, "a device that is off is not in it either");
+    cJSON_Delete(au);
+    now += 2000;
+    CHECK(rep(502, 6, "[{\"device\": \"1\", \"available\": false, \"power\": \"on\", \"volume\": 0.45}]", now) == 200 &&
+          (ent("1")->rep.set & DS_F_VOLUME), "not available, with a volume");
+    au = ds_audio_locked();
+    CHECK(cJSON_GetArraySize(au) == 0, "nor a device its reporter cannot see");
     cJSON_Delete(au);
     reset_reporter();
 

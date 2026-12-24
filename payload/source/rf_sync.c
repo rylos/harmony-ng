@@ -1,8 +1,8 @@
 #define _GNU_SOURCE
 #include "rf_sync.h"
 #include "rf_sleep.h"
-#include "rf_step_state.h"
 #include "rf_receiver.h"
+#include "rf_step_state.h"
 #include "rf_spi.h"
 #include "rf_keymap.h"
 #include "rf_ota.h"

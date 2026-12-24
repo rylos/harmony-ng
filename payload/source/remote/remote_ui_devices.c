@@ -436,6 +436,22 @@ static receiver_room_t *receiver_room(const char *act_id) {
     return NULL;
 }
 
+/* The device whose own page keeps the panel's room. Its commands must not move while the page is
+ * open: switched off there, the receiver leaves the Hub's list and its state goes. */
+static char s_page_dev[sizeof(g_rf_devices[0].id)];
+
+static bool receiver_has_room(const char *device_id) {
+    if (receiver_row_is(device_id)) return true;
+    for (int i = 0; i < RCV_ROOMS; i++)
+        if (s_rooms[i].act[0] && !strcmp(s_rooms[i].device_id, device_id)) return true;
+    return false;
+}
+
+/* The open page's device, NULL without one */
+static const char *receiver_page_dev(void) {
+    return g_browse_dev >= 0 && g_browse_dev < g_rf_device_count ? g_rf_devices[g_browse_dev].id : NULL;
+}
+
 /* Each frame: notes the running activity's receiver. An activity that ran without one (its device
  * was changed or stopped reporting) loses its room when the next one starts. */
 void receiver_track(void) {
@@ -444,6 +460,9 @@ void receiver_track(void) {
     static bool seen;
     static int next;
     uint64_t now = get_monotonic_ms();
+    const char *page = receiver_page_dev();
+    if (!page) s_page_dev[0] = '\0';
+    else if (strcmp(s_page_dev, page) != 0) snprintf(s_page_dev, sizeof(s_page_dev), "%s", receiver_has_room(page) ? page : "");
     if (strcmp(run, g_active_activity_id) != 0) {
         receiver_room_t *old = receiver_room(run);
         if (old && !seen) old->act[0] = '\0';
@@ -528,9 +547,11 @@ bool receiver_strip_hit(int x, int y) {
     return h > 0 && g_receiver.shown && x >= 8 && x < FB_WIDTH - 8 && y >= top && y < top + h - 6;
 }
 
-/* The receiver's own page opens with its state, above the commands that change it */
+/* The receiver's own page opens with its state, above the commands that change it. The room is
+ * there without the state too, for a receiver a strip showed before and until the page closes. */
 static int receiver_page_h(void) {
-    if (g_browse_dev < 0 || g_browse_dev >= g_rf_device_count || !receiver_row_is(g_rf_devices[g_browse_dev].id)) return 0;
+    const char *page = receiver_page_dev();
+    if (!page || !(strcmp(s_page_dev, page) == 0 || receiver_has_room(page))) return 0;
     return receiver_panel_h() + 6;
 }
 
@@ -1655,7 +1676,7 @@ static void command_row(int y, int width, int card_h, const char *label, uint16_
  * are the page shown and keep their own scroll. */
 static void render_device_page(bool preview) {
     ui_back_heading(g_rf_devices[g_browse_dev].name, FB_WIDTH);
-    if (receiver_page_h()) draw_receiver_panel(SETTINGS_LIST_Y, receiver_page_h() - 6);
+    if (receiver_row_is(g_rf_devices[g_browse_dev].id)) draw_receiver_panel(SETTINGS_LIST_Y, receiver_page_h() - 6);
     int total = page_item_count();
     if (!total) {
         ui_label(14, browser_list_y() + 10, FB_WIDTH - 28, 46, tr(STR_CONFIGURE_IN_WEBUI),

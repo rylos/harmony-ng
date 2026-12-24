@@ -80,6 +80,9 @@ rm -rf "$RF50_MOCK"
 # RF_MSG_SLEEP_STATUS answer (issue #338)
 build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_sleep" "$SCRIPT_DIR/test_rf_sleep.c" \
     "$REPO_ROOT/payload/source/rf_sleep.c" "$REPO_ROOT/payload/source/cJSON.c" -lpthread -lm && "$BUILD_DIR/test_rf_sleep"
+# The volume, sound mode and signal of the device on a remote's volume keys (rf_receiver.c)
+build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_receiver" "$SCRIPT_DIR/test_rf_receiver.c" \
+    "$REPO_ROOT/payload/source/rf_receiver.c" "$REPO_ROOT/payload/source/cJSON.c" -lpthread -lm && "$BUILD_DIR/test_rf_receiver"
 
 # The step of a running switch for the remotes' switch screen: hub_daemon's file, and the
 # RF_MSG_STEP_STATE frames hub_rf makes of it (who gets one, when, and what it says)
@@ -88,6 +91,3 @@ build_test -Wall -Wextra -O2 -fsanitize=address,undefined -fno-sanitize-recover=
 # The single fixes of Help for the remotes: RF_MSG_FIX_REQUEST to /api/activity/help(/fix), and the answers
 build_test -Wall -Wextra -O2 -fsanitize=address,undefined -fno-sanitize-recover=undefined -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_fix" \
     "$SCRIPT_DIR/test_rf_fix.c" "$REPO_ROOT"/payload/source/{rf_fix,cJSON}.c -lpthread -lm && timeout 60 "$BUILD_DIR/test_rf_fix"
-# The volume, sound mode and signal of the device on a remote's volume keys (rf_receiver.c)
-build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_receiver" "$SCRIPT_DIR/test_rf_receiver.c" \
-    "$REPO_ROOT/payload/source/rf_receiver.c" "$REPO_ROOT/payload/source/cJSON.c" -lpthread -lm && "$BUILD_DIR/test_rf_receiver"

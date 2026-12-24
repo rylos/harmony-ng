@@ -157,8 +157,8 @@ use it to decide whether an install or update fits.
     a device, WebSocket and MQTT `<base>/device_command`, section 14), `device_state_media` (optional media metadata fields
     `title`, `artist`, `album`, `elapsed`, `elapsedAt` and `duration` on `device_state` entries, 13.4 and 13.5),
     `ha_light_color` (a light's white temperature and colour: `stateField` `color_temp` and `hue` with
-    `range`, 12.2, and the fields `color_temp` and `hue` on `device_state` entries, 13.4 and 13.5), `device_state_audio` (`volumeText`, `soundMode` and
-    `signal` on `device_state` entries, 13.4 and 13.5), `backup_secrets` (exports leave the
+    `range`, 12.2, and the fields `color_temp` and `hue` on `device_state` entries, 13.4 and 13.5),
+    `device_state_audio` (`volumeText`, `soundMode` and `signal` on `device_state` entries, 13.4 and 13.5), `backup_secrets` (exports leave the
     passwords and keys out unless `?secrets=1` asks for them, and an import keeps the Hub's, 9.1 and 9.2),
     `fsm` (the steps of a sequence take `complete`, `verify` and `on_fail`, 4.6, and a command `class`, 3.5;
     the device state leaves steps out, 4.6b;
@@ -8018,7 +8018,7 @@ because it did not change, and null means not known.
  "devices": [{"device": "3", "source": "ha", "available": true, "power": "off", "input": null,
               "volume": null, "muted": null, "playing": null, "app": null, "level": null,
               "color_temp": null, "hue": null, "title": null, "artist": null, "album": null, "elapsed": null, "elapsedAt": null, "duration": null,
-              "volumeText": null, "soundMode": null, "signal": null,
+             "volumeText": null, "soundMode": null, "signal": null,
               "since": 1764770004, "age": 0}]}
 ```
 
@@ -8055,8 +8055,8 @@ Optional media metadata fields (capability `device_state_media`) extended 1.2, 1
 `docs/PLUGINS.md` and `docs/openapi.yaml` with `title`, `artist`, `album`, `elapsed`, `elapsedAt` (output only)
 and `duration` on `device_state` entries. A light's white and colour (capability `ha_light_color`)
 extended 1.2, 10.14, 12.2, 12.3, 13.4, 13.5 and `docs/openapi.yaml`.
-The sound fields (capability `device_state_audio`) extended the
-same places with `volumeText`, `soundMode` and `signal`.
+The sound fields (capability `device_state_audio`) extended 1.2, 10.14, 13.4, 13.5, `docs/PLUGINS.md` and
+`docs/openapi.yaml` with `volumeText`, `soundMode` and `signal`.
 
 ## 14. Device commands (roadmap 3.7)
 
