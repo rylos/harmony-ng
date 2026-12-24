@@ -6,6 +6,7 @@
 #include "rf_spi.h"
 #include "rf_keymap.h"
 #include "rf_ota.h"
+#include "rf_pending.h"
 #include "timezone_db.h"
 #include "harmony_version.h"
 #include "ota_channel.h"
@@ -219,6 +220,7 @@ void save_remote_config_backup(uint8_t slot, const uint8_t *p) {
             }
         }
         free(txt);
+        rf_pending_settings_sent(slot);
     }
 }
 
