@@ -588,6 +588,14 @@ const es: Catalog = {
     enter_address: 'Escribir una dirección',
   },
   commands: {
+    bt_modifiers: 'Modificadores',
+    bt_chord: 'Envía {chord}',
+    bt_modifiers_hint:
+      'Ctrl, Mayús, Alt y Win van con una tecla del teclado: letra, dígito, tecla F, flecha o tecla con nombre.',
+    bt_modifiers_none:
+      'Este código no admite modificadores: las teclas multimedia, las de PS3 y los códigos de teclado sin nombre de tecla se envían tal cual.',
+    bt_modifiers_ps3: 'El host es una PlayStation 3: no recibe Ctrl, Mayús, Alt ni Win.',
+    bt_modifiers_media: 'El host no tiene página de teclado: no recibe Ctrl, Mayús, Alt ni Win.',
     new_macro: 'Nueva secuencia',
     edit_macro: 'Editar secuencia',
     remove: 'Eliminar',
@@ -1088,6 +1096,60 @@ const es: Catalog = {
     preset_apply: {
       one: 'Asignar {count} tecla',
       other: 'Asignar {count} teclas',
+    },
+  },
+  favorites_import: {
+    open: 'Importar canales',
+    title: 'Importar canales',
+    message:
+      'Pega una lista de canales o elige un archivo. Cada canal se convierte en un favorito que envía su número: una secuencia «Channel <número>» del dispositivo, guardada en el Hub enseguida. Los favoritos en sí llegan al Hub con «Guardar en el Hub».',
+    list: 'Lista de canales',
+    list_hint:
+      'Un canal por línea: número, nombre y opcionalmente un id de icono (coma, punto y coma o tabulador entre ellos). Las listas M3U con tvg-chno también sirven.',
+    file: 'O leer un archivo (CSV, texto, M3U)',
+    device: 'Dispositivo que sintoniza',
+    enter: 'Enviar {command} después del número',
+    mode: 'Favoritos',
+    append: {
+      one: 'Añadir tras el {count} favorito actual',
+      other: 'Añadir tras los {count} favoritos actuales',
+    },
+    replace: 'Sustituir los favoritos actuales',
+    preview: 'Canales encontrados',
+    summary: {
+      one: '{count} canal para importar, {skipped} omitidos.',
+      other: '{count} canales para importar, {skipped} omitidos.',
+    },
+    no_number: 'Línea {line}: sin número de canal',
+    too_long: 'Línea {line}: demasiados dígitos para una secuencia',
+    duplicate: 'Línea {line}: ya listado',
+    over_limit: 'Línea {line}: pasa de 48 favoritos',
+    name_taken:
+      'Línea {line}: el dispositivo tiene un comando con este nombre que no es una secuencia',
+    replaces: 'sustituye la secuencia con este nombre',
+    device_page:
+      'Las secuencias también aparecen en la página del dispositivo en el mando, salvo que esa página tenga su propia lista.',
+    no_device:
+      'Ningún dispositivo tiene los comandos de dígitos 0 a 9: añádelos antes al dispositivo de canales.',
+    nothing: 'Ningún canal de la lista se puede importar.',
+    submit: 'Importar',
+    submit_count: { one: 'Importar {count} canal', other: 'Importar {count} canales' },
+    saving: 'Guardando secuencias: {done} de {total}',
+    failed: 'La importación se detuvo tras {done} secuencias: {error}',
+    match_icons: 'Asignar iconos del catálogo en línea',
+    match_icons_hint:
+      'Descarga una vez el catálogo de iconos de Harmony-NG. Un canal sin icono recibe el logo de TV de su nombre, guardado en el Hub como icono personalizado.',
+    catalog_loading: 'Cargando el catálogo de iconos…',
+    catalog_failed: 'No se pudo cargar el catálogo de iconos: {error}',
+    country: 'Preferir logos de',
+    country_any: 'Cualquier país',
+    icons_found: 'Iconos encontrados para {count} de {total} canales.',
+    icon_match: 'icono: {name}',
+    icons_saving: 'Añadiendo iconos: {done} de {total}',
+    icons_missed: {
+      one: 'No se pudo añadir {count} icono encontrado: puede que el espacio para iconos del Hub esté lleno.',
+      other:
+        'No se pudieron añadir {count} iconos encontrados: puede que el espacio para iconos del Hub esté lleno.',
     },
   },
   screen_buttons: {
@@ -1632,6 +1694,9 @@ const es: Catalog = {
     night_end: 'La noche termina',
     theme: 'Tema',
     theme_on_remote: 'Configurado en el mando',
+    theme_package: 'Un paquete: si el mando no lo tiene, instálalo en «Temas y apps».',
+    theme_package_old:
+      'No integrado: este mando solo puede usarlo si lo instaló una actualización anterior.',
     theme_classic: 'Clásico',
     theme_dark: 'Oscuro',
     theme_light: 'Claro',
@@ -1936,6 +2001,10 @@ const es: Catalog = {
     power_off_failed: 'No se pudo apagar: {error}',
     cancel_failed: 'No se pudo cancelar: {error}',
     resend_failed: 'No se pudo enviar de nuevo: {error}',
+    restart: 'Reiniciar',
+    restart_title: '¿Reiniciar {name}?',
+    restart_message: 'Se vuelve a enviar su secuencia de inicio, sin apagar nada antes.',
+    restart_failed: 'No se pudo reiniciar: {error}',
     sleep_timer: 'Temporizador',
     sleep_left: {
       one: 'Se apaga en {count} minuto',
@@ -2399,6 +2468,21 @@ const es: Catalog = {
       'El paso siguiente espera la respuesta, 20 segundos como máximo. Sin respuesta, la secuencia continúa.',
     done_acked_never: 'Nada confirma este comando: elige «En cuanto se envía el comando».',
     done_no_answer: 'Nada confirma este comando: el Hub solo sabe si pudo enviarlo.',
+    done_verified_hint:
+      'El paso siguiente lo espera. Si al acabar el tiempo el estado aún muestra otra cosa, el paso ha fallado; si nadie conoce el estado, la secuencia continúa.',
+    done_verified_never:
+      'El estado del dispositivo no puede mostrarlo: elige «En cuanto se envía el comando».',
+    done_no_state:
+      'El Hub no conoce el estado de este dispositivo. Para esperarlo, configura «De dónde viene su estado» en los ajustes del dispositivo.',
+    done_no_state_ha:
+      'Home Assistant no da ningún estado de este dispositivo, así que ningún paso puede esperarlo.',
+    state_shows: 'Su estado muestra',
+    state_input: 'Entrada {input}',
+    state_link: 'Enlace Bluetooth abierto',
+    state_never: 'El estado del dispositivo nunca muestra esto tras este comando: elige otra cosa.',
+    state_seconds: 'Durante como máximo (segundos)',
+    state_seconds_hint:
+      'Una comprobación de red o Home Assistant puede notar un cambio con unos segundos de retraso.',
     if_it_fails: 'Si falla',
     fail_go_on: 'Continuar con el paso siguiente',
     fail_retry: 'Enviarlo una vez más',
@@ -2406,6 +2490,8 @@ const es: Catalog = {
     fail_ask: 'Preguntarme',
     fail_retry_hint: 'Se envía de nuevo tras un segundo. Si también falla, la secuencia continúa.',
     fail_retry_state: 'Se envía de nuevo solo si el estado del dispositivo muestra que no cambió.',
+    fail_retry_early:
+      'Este paso también debe esperar más de 45 segundos: hasta entonces el estado puede ser el anterior.',
     fail_retry_never:
       'El Hub no envía este comando dos veces, porque podría ser perjudicial: la secuencia continúa.',
     fail_abort_hint:
@@ -2418,6 +2504,7 @@ const es: Catalog = {
       'Un rechazo que llega después del paso no se detecta, salvo si el paso termina «Cuando el dispositivo lo confirma».',
     rule_acked: 'Espera la confirmación',
     rule_verified: 'Espera el estado del dispositivo',
+    rule_verified_for: 'Espera el estado «{state}»',
     rule_retry: 'Se reenvía si falla',
     rule_ask: 'Pregunta si falla',
     rule_abort: 'Se detiene si falla',
@@ -2443,6 +2530,8 @@ const es: Catalog = {
       '{sequence}, paso {step}: {device} no es uno de los dispositivos de la actividad, así que el Hub no lo enciende.',
     problem_step_unconfirmed:
       '{sequence}, paso {step}: nada confirma {command}. Elige «En cuanto se envía el comando».',
+    problem_step_unverified:
+      '{sequence}, paso {step}: el estado de {device} no puede mostrar lo que espera el paso. Elige otra cosa.',
     problem_input_twice:
       '{sequence}, paso {step}: {device} cambia de entrada otra vez ({command}).',
     problem_switched_twice: '{sequence}, paso {step}: solo cuenta el primer punto Switched.',

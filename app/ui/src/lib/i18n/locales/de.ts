@@ -597,6 +597,16 @@ const de: Catalog = {
     enter_address: 'Adresse eingeben',
   },
   commands: {
+    bt_modifiers: 'Sondertasten',
+    bt_chord: 'Sendet {chord}',
+    bt_modifiers_hint:
+      'Strg, Umschalt, Alt und Win gehen mit einer Tastaturtaste: Buchstabe, Ziffer, F-Taste, Pfeil oder benannte Taste.',
+    bt_modifiers_none:
+      'Dieser Code nimmt keine Sondertasten: Medientasten, PS3-Tasten und Tastaturcodes ohne Tastennamen gehen unverändert hinaus.',
+    bt_modifiers_ps3:
+      'Der Host ist eine PlayStation 3: Er erhält kein Strg, Umschalt, Alt oder Win.',
+    bt_modifiers_media:
+      'Der Host hat keine Tastaturseite: Er erhält kein Strg, Umschalt, Alt oder Win.',
     new_macro: 'Neue Sequenz',
     edit_macro: 'Sequenz bearbeiten',
     remove: 'Löschen',
@@ -1107,6 +1117,58 @@ const de: Catalog = {
     preset_apply: {
       one: '{count} Taste belegen',
       other: '{count} Tasten belegen',
+    },
+  },
+  favorites_import: {
+    open: 'Sender importieren',
+    title: 'Sender importieren',
+    message:
+      'Füge eine Senderliste ein oder wähle eine Datei. Jeder Sender wird ein Favorit, der seine Nummer sendet: eine Sequenz „Channel <Nummer>“ des Geräts, sofort auf dem Hub gespeichert. Die Favoriten selbst kommen mit „Auf dem Hub speichern“ auf den Hub.',
+    list: 'Senderliste',
+    list_hint:
+      'Ein Sender pro Zeile: Nummer, Name und optional eine Symbol-ID (dazwischen Komma, Semikolon oder Tab). M3U-Playlists mit tvg-chno gehen auch.',
+    file: 'Oder eine Datei lesen (CSV, Text, M3U)',
+    device: 'Gerät, das umschaltet',
+    enter: 'Nach der Nummer {command} senden',
+    mode: 'Favoriten',
+    append: {
+      one: 'Nach dem {count} vorhandenen Favoriten anfügen',
+      other: 'Nach den {count} vorhandenen Favoriten anfügen',
+    },
+    replace: 'Vorhandene Favoriten ersetzen',
+    preview: 'Gefundene Sender',
+    summary: {
+      one: '{count} Sender zum Importieren, {skipped} übersprungen.',
+      other: '{count} Sender zum Importieren, {skipped} übersprungen.',
+    },
+    no_number: 'Zeile {line}: keine Sendernummer',
+    too_long: 'Zeile {line}: zu viele Ziffern für eine Sequenz',
+    duplicate: 'Zeile {line}: schon aufgeführt',
+    over_limit: 'Zeile {line}: über 48 Favoriten',
+    name_taken: 'Zeile {line}: Das Gerät hat einen Befehl dieses Namens, der keine Sequenz ist',
+    replaces: 'ersetzt die Sequenz dieses Namens',
+    device_page:
+      'Die Sequenzen erscheinen auch auf der Seite des Geräts auf der Fernbedienung, außer diese Seite hat eine eigene Liste.',
+    no_device: 'Kein Gerät hat die Ziffernbefehle 0 bis 9: füge sie zuerst dem Sendergerät hinzu.',
+    nothing: 'Kein Sender der Liste kann importiert werden.',
+    submit: 'Importieren',
+    submit_count: { one: '{count} Sender importieren', other: '{count} Sender importieren' },
+    saving: 'Sequenzen werden gespeichert: {done} von {total}',
+    failed: 'Der Import brach nach {done} Sequenzen ab: {error}',
+    match_icons: 'Symbole aus dem Online-Katalog zuordnen',
+    match_icons_hint:
+      'Lädt den Harmony-NG-Symbolkatalog einmal herunter. Ein Sender ohne Symbol bekommt das TV-Logo seines Namens, auf dem Hub als eigenes Symbol gespeichert.',
+    catalog_loading: 'Symbolkatalog wird geladen…',
+    catalog_failed: 'Der Symbolkatalog konnte nicht geladen werden: {error}',
+    country: 'Logos bevorzugen aus',
+    country_any: 'Jedes Land',
+    icons_found: 'Symbole für {count} von {total} Sendern gefunden.',
+    icon_match: 'Symbol: {name}',
+    icons_saving: 'Symbole werden hinzugefügt: {done} von {total}',
+    icons_missed: {
+      one: '{count} gefundenes Symbol konnte nicht hinzugefügt werden: der Platz für Symbole auf dem Hub ist vielleicht voll.',
+      other:
+        '{count} gefundene Symbole konnten nicht hinzugefügt werden: der Platz für Symbole auf dem Hub ist vielleicht voll.',
     },
   },
   screen_buttons: {
@@ -1667,6 +1729,10 @@ const de: Catalog = {
     night_end: 'Nacht endet',
     theme: 'Design',
     theme_on_remote: 'Auf der Fernbedienung festgelegt',
+    theme_package:
+      'Ein Paket: Fehlt es auf der Fernbedienung, unter „Designs und Apps“ installieren.',
+    theme_package_old:
+      'Nicht eingebaut: Diese Fernbedienung kann es nur nutzen, wenn ein älteres Update es installiert hat.',
     theme_classic: 'Klassisch',
     theme_dark: 'Dunkel',
     theme_light: 'Hell',
@@ -1973,6 +2039,10 @@ const de: Catalog = {
     power_off_failed: 'Ausschalten fehlgeschlagen: {error}',
     cancel_failed: 'Abbrechen fehlgeschlagen: {error}',
     resend_failed: 'Erneutes Senden fehlgeschlagen: {error}',
+    restart: 'Neu starten',
+    restart_title: '{name} neu starten?',
+    restart_message: 'Die Startsequenz wird erneut gesendet, ohne vorher etwas auszuschalten.',
+    restart_failed: 'Neustart nicht möglich: {error}',
     sleep_timer: 'Sleep-Timer',
     sleep_left: {
       one: 'Aus in {count} Minute',
@@ -2436,6 +2506,21 @@ const de: Catalog = {
       'Der nächste Schritt wartet auf die Antwort, höchstens 20 Sekunden. Ohne Antwort geht die Sequenz weiter.',
     done_acked_never: 'Nichts bestätigt diesen Befehl: „Sobald der Befehl gesendet ist“ wählen.',
     done_no_answer: 'Nichts bestätigt diesen Befehl: Der Hub weiß nur, ob er ihn senden konnte.',
+    done_verified_hint:
+      'Der nächste Schritt wartet darauf. Zeigt der Zustand nach Ablauf der Zeit noch etwas anderes, ist der Schritt fehlgeschlagen; ist er unbekannt, geht die Sequenz weiter.',
+    done_verified_never:
+      'Der Zustand des Geräts kann das nicht zeigen: „Sobald der Befehl gesendet ist“ wählen.',
+    done_no_state:
+      'Der Hub kennt den Zustand dieses Geräts nicht. Um darauf zu warten, „Woher sein Zustand kommt“ in den Einstellungen des Geräts festlegen.',
+    done_no_state_ha:
+      'Home Assistant liefert für dieses Gerät keinen Zustand, daher kann kein Schritt darauf warten.',
+    state_shows: 'Sein Zustand zeigt',
+    state_input: 'Eingang {input}',
+    state_link: 'Bluetooth-Verbindung offen',
+    state_never: 'Der Zustand des Geräts zeigt das nach diesem Befehl nie: etwas anderes wählen.',
+    state_seconds: 'Höchstens (Sekunden)',
+    state_seconds_hint:
+      'Eine Netzwerkprüfung oder Home Assistant kann eine Änderung einige Sekunden später bemerken.',
     if_it_fails: 'Bei einem Fehler',
     fail_go_on: 'Mit dem nächsten Schritt weitermachen',
     fail_retry: 'Noch einmal senden',
@@ -2445,6 +2530,8 @@ const de: Catalog = {
       'Wird nach einer Sekunde erneut gesendet. Schlägt auch das fehl, geht die Sequenz weiter.',
     fail_retry_state:
       'Wird nur erneut gesendet, wenn der Zustand des Geräts zeigt, dass es nicht umgeschaltet hat.',
+    fail_retry_early:
+      'Dieser Schritt muss außerdem länger als 45 Sekunden warten: Bis dahin kann der Zustand noch der alte sein.',
     fail_retry_never:
       'Der Hub sendet diesen Befehl nicht zweimal, weil das schaden könnte: Die Sequenz geht weiter.',
     fail_abort_hint:
@@ -2457,6 +2544,7 @@ const de: Catalog = {
       'Eine Ablehnung nach dem Ende des Schritts wird nicht bemerkt, außer der Schritt ist erst fertig, „Sobald das Gerät ihn bestätigt“.',
     rule_acked: 'Wartet auf Bestätigung',
     rule_verified: 'Wartet auf den Zustand des Geräts',
+    rule_verified_for: 'Wartet auf den Zustand „{state}“',
     rule_retry: 'Bei Fehler erneut gesendet',
     rule_ask: 'Fragt bei Fehler',
     rule_abort: 'Hält bei Fehler an',
@@ -2482,6 +2570,8 @@ const de: Catalog = {
       '{sequence}, Schritt {step}: {device} gehört nicht zu den Geräten der Aktion, der Hub schaltet es also nicht ein.',
     problem_step_unconfirmed:
       '{sequence}, Schritt {step}: Nichts bestätigt {command}. „Sobald der Befehl gesendet ist“ wählen.',
+    problem_step_unverified:
+      '{sequence}, Schritt {step}: Der Zustand von {device} kann nicht zeigen, worauf der Schritt wartet. Etwas anderes wählen.',
     problem_input_twice:
       '{sequence}, Schritt {step}: {device} wechselt den Eingang erneut ({command}).',
     problem_switched_twice: '{sequence}, Schritt {step}: nur der erste Switched-Punkt zählt.',
