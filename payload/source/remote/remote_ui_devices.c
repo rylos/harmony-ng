@@ -485,24 +485,16 @@ static int receiver_strip_top(void) {
     return ui_render_view() == VIEW_NUMPAD ? ui_content_bottom() - receiver_strip_h() : activity_screen_bottom() + 4;
 }
 
-/* How loud, in the device's own words, over a thin meter; at the other end the sound mode over
+/* How loud, in the device's own words; at the other end the sound mode over
  * the input and the signal. */
 static void draw_receiver_sound(int x, int y, int w, int h) {
     const font_aa_t *f = rcv_small_font();
     bool two = receiver_two_lines() && h >= 2 * f->height + 2;
-    bool meter = g_receiver.percent != RF_RCV_NO_VOLUME && h >= f->height + 12;
     const font_aa_t *lf = f;
-    if (two && g_font_title.height + (meter ? 5 : 0) <= h) lf = &g_font_title;
-    else if (two && g_theme.font_title_base && g_theme.font_title_base->height + (meter ? 5 : 0) <= h) lf = g_theme.font_title_base;
+    if (two && g_font_title.height <= h) lf = &g_font_title;
+    else if (two && g_theme.font_title_base && g_theme.font_title_base->height <= h) lf = g_theme.font_title_base;
     int lw = receiver_level_width(lf);
-    int block = lf->height + (meter ? 5 : 0), top = y + (h - block) / 2;
-    if (lw) draw_receiver_level(x + lw, top + lf->height / 2, lf);
-    if (lw && meter) {
-        uint16_t track = fb_mix(RGB_CARD, RGB_TEXT_MUTED, 9);
-        int my = top + lf->height + 2, fill = g_receiver.muted ? 0 : lw * g_receiver.percent / 100;
-        fb_round(x, my, lw, 3, 1, track, track);
-        if (fill > 2) fb_round(x, my, fill, 3, 1, RGB_TEAL, RGB_TEAL);
-    }
+    if (lw) draw_receiver_level(x + lw, y + h / 2, lf);
     int right = x + w, room = w - (lw ? lw + 10 : 0);
     char fit[96];
     if (two) {
