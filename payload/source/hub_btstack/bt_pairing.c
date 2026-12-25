@@ -1092,20 +1092,21 @@ static bool json_id_str(const cJSON *j, char *out, size_t out_len) {
     return false;
 }
 
-static bool activity_find_host(const char *act_id, const char *device_id, const uint8_t *host, bd_addr_t out);
+static bool activity_find_host(const char *act_id, const char *device_id, const uint8_t *host, bool by_itself,
+                               bd_addr_t out);
 
 bool get_activity_host_target(const char *act_id, bd_addr_t out) {
-    return activity_find_host(act_id, NULL, NULL, out);
+    return activity_find_host(act_id, NULL, NULL, false, out);
 }
 
 bool activity_device_host(const char *act_id, const char *device_id, bd_addr_t out) {
-    return activity_find_host(act_id, device_id, NULL, out);
+    return activity_find_host(act_id, device_id, NULL, false, out);
 }
 
 /* Whether a Bluetooth device of the activity is on this host and may reconnect by itself */
 static bool activity_reconnects_host(const char *act_id, const bd_addr_t host) {
     bd_addr_t found;
-    return activity_find_host(act_id, NULL, host, found);
+    return activity_find_host(act_id, NULL, host, true, found);
 }
 
 #ifndef ACTIVITIES_FILE
@@ -1120,9 +1121,10 @@ static bool device_auto_reconnect(const cJSON *dev) {
     return !cJSON_IsFalse(j);
 }
 
-/* The host of the activity's first Bluetooth device; only device_id's when given, or only host when
- * given and the device may reconnect by itself */
-static bool activity_find_host(const char *act_id, const char *device_id, const uint8_t *host, bd_addr_t out) {
+/* The host of the activity's first Bluetooth device; only device_id's, or only host, when given.
+ * by_itself: only of a device that may reconnect by itself */
+static bool activity_find_host(const char *act_id, const char *device_id, const uint8_t *host, bool by_itself,
+                               bd_addr_t out) {
     if (!act_id || !act_id[0]) return false;
     bool found = false;
     cJSON *acts = load_json_file(ACTIVITIES_FILE, 1000000);
@@ -1152,7 +1154,7 @@ static bool activity_find_host(const char *act_id, const char *device_id, const 
                                      (device_is_combined(dev) && (device_transports(dev, NULL) & DEV_TR_BT));
                         if (dev_bt && bt_instance_owns_device(dev) &&
                             jaddr && cJSON_IsString(jaddr) && parse_bd_addr(jaddr->valuestring, out) && !is_null_bd_addr(out) &&
-                            (!host || (memcmp(out, host, 6) == 0 && device_auto_reconnect(dev)))) {
+                            (!host || memcmp(out, host, 6) == 0) && (!by_itself || device_auto_reconnect(dev))) {
                             found = true;
                         }
                         break;
@@ -1447,7 +1449,7 @@ static bool rq_want_activity(const uint8_t addr[6]) {
     char cur_act[64] = "-1";
     bd_addr_t found;
     read_current_activity(cur_act, sizeof(cur_act));
-    return !rq_skip_host(addr) && activity_find_host(cur_act, NULL, addr, found);
+    return !rq_skip_host(addr) && activity_find_host(cur_act, NULL, addr, false, found);
 }
 
 /* The loop's host had its turn: it swaps with a waiting host that a kept key is for, else with one

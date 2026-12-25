@@ -27,7 +27,6 @@
  *     keys go to another host; one that closed its link itself, or that the activity does not use,
  *     is left alone */
 #include "bt_fake_btstack.h"
-#define ACTIVITIES_FILE TEST_DIR "/activities.json"
 
 #define ACTIVITIES_FILE TEST_DIR "/activities.json"
 
