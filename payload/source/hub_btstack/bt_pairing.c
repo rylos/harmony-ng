@@ -242,7 +242,9 @@ static host_conn_t *host_by_addr(const bd_addr_t addr) {
 
 void host_try_limit(const bd_addr_t addr, unsigned long secs) {
     host_conn_t *h = register_host_target(addr, NULL);
-    if (h) h->try_until_ms = secs ? link_now_ms() + (uint64_t)secs * 1000u : 0;
+    if (!h) return;
+    h->try_secs = secs;
+    h->try_until_ms = secs ? link_now_ms() + (uint64_t)secs * 1000u : 0;
 }
 
 /* Whether the time to connect this host is over */
@@ -252,7 +254,8 @@ static bool host_try_over(const bd_addr_t addr) {
 }
 
 void host_try_renew(const bd_addr_t addr) {
-    if (host_try_over(addr)) host_try_limit(addr, 0);
+    const host_conn_t *h = host_by_addr(addr);
+    if (host_try_over(addr)) host_try_limit(addr, h->try_secs);
 }
 
 /* The host whose HID channel closed last (not by the Hub), with its ACL link, for host_link_lost() */

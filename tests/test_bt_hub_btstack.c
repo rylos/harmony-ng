@@ -476,6 +476,10 @@ static void test_try_limit(void) {
     fifo_lines("TARGET 00:11:22:33:44:02\nCONSUMER 0223\n");
     fire(&g_host_reconnect_timer);
     CHECK(g_host_reconnect_active && g_pending_wake_btn[0], "a new key connects it again and is kept");
+    usleep(1100 * 1000);
+    fire(&g_host_reconnect_timer);
+    host_open_failed(ADDR_B, 0, 0x04);
+    CHECK(!g_host_reconnect_active, "for the same time again, not without a limit");
 
     setup_hosts();
     execute_btstack_cmd("connect_host 00:11:22:33:44:02 1");
