@@ -652,6 +652,8 @@ static const char * const g_remote_strings[STR_COUNT][REMOTE_LANG_COUNT] = {
     { "No area", "Kein Bereich", "Sans piece", "Geen ruimte", "Sin zona", "Nessuna area", "ללא אזור" },
     /* STR_MUTED: in place of the volume, short */
     { "Muted", "Stumm", "Muet", "Gedempt", "Silencio", "Muto", "מושתק" },
+    /* STR_HA_ROOM: before the temperature of a thermostat's room, "Room 21.5°"; short */
+    { "Room", "Raum", "Piece", "Kamer", "Ambiente", "Ambiente", "חדר" },
 };
 
 /* Match the effective language: an English fallback must use English geometry too. */
