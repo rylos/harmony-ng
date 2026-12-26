@@ -90,6 +90,10 @@ build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_sleep"
 build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_receiver" "$SCRIPT_DIR/test_rf_receiver.c" \
     "$REPO_ROOT/payload/source/rf_receiver.c" "$REPO_ROOT/payload/source/cJSON.c" -lpthread -lm && "$BUILD_DIR/test_rf_receiver"
 
+# The reported state of commands on the remotes' buttons (RF_MSG_UI_STATE): the daemon's state
+# file to the buttons and device rows of each remote's config, acknowledged, again when heard
+build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_cmdstate" "$SCRIPT_DIR/test_rf_cmdstate.c" \
+    "$REPO_ROOT/payload/source/rf_cmdstate.c" -lpthread && "$BUILD_DIR/test_rf_cmdstate"
 # The step of a running switch for the remotes' switch screen: hub_daemon's file, and the
 # RF_MSG_STEP_STATE frames hub_rf makes of it (who gets one, when, and what it says)
 build_test -Wall -Wextra -O2 -fsanitize=address,undefined -fno-sanitize-recover=undefined -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_rf_step_state" \
