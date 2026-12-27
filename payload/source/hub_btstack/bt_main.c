@@ -475,6 +475,7 @@ static void packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packe
             char msg[128];
             snprintf(msg, sizeof(msg), "Classic BT: Connection Complete: %s handle=0x%04x status=0x%02x", bd_addr_to_str(conn_addr), handle, status);
             log_msg(msg);
+            host_page_ended(conn_addr);
             /* Generic bt_page: restore spoof, disconnect if needed */
             bt_page_on_complete(conn_addr, status, handle);
             if (status == 0) {

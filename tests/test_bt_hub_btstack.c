@@ -111,6 +111,7 @@ static void setup_hosts(void) {
     g_active_host_idx = 0;
     g_host_reconnect_active = false;
     g_host_connecting = false;
+    s_page_runs = false;
     g_pending_wake_btn[0] = '\0';
     g_host_pending_release_type = 0;
     g_host_pending_cid = 0;
@@ -354,6 +355,7 @@ static sim_host_t s_sim[3];
 #define SIM_B s_sim[1]
 #define SIM_C s_sim[2]
 static uint64_t s_sim_page_end, s_sim_timer_at;
+static const uint8_t *s_sim_paged; /* until its page's end is reported (Connection Complete) */
 static bool s_sim_silent; /* the event that ends an attempt never comes */
 
 static void sim_connect(const uint8_t *addr) {
@@ -370,6 +372,7 @@ static void sim_connect(const uint8_t *addr) {
     if (h->pages++ == 0) h->first = h->last;
     h->status = 0x04;
     h->fails_at = s_sim_page_end = s_sim_ms + SIM_PAGE_MS;
+    s_sim_paged = addr[5] == 1 ? ADDR_A : addr[5] == 2 ? ADDR_B : ADDR_C;
 }
 
 static void sim_timer(btstack_timer_source_t *ts) {
@@ -381,6 +384,10 @@ static void sim_run(unsigned int until_s) {
     static const uint8_t *const addrs[3] = { ADDR_A, ADDR_B, ADDR_C };
     while (g_host_reconnect_active && s_sim_ms < SIM_START + until_s * 1000ull) {
         s_sim_ms += 20;
+        if (s_sim_paged && !s_sim_silent && s_sim_ms >= s_sim_page_end) {
+            host_page_ended(s_sim_paged);
+            s_sim_paged = NULL;
+        }
         for (int i = 0; i < 3; i++) {
             if (!s_sim[i].setting_up || s_sim_silent || s_sim_ms < s_sim[i].fails_at) continue;
             s_sim[i].setting_up = false;
@@ -402,6 +409,7 @@ static void sim_begin(const char *activity) {
     memset(s_sim, 0, sizeof(s_sim));
     s_sim_ms = SIM_START;
     s_sim_page_end = 0;
+    s_sim_paged = NULL;
     s_sim_silent = false;
     s_config_reads = 0;
     s_fake_on_connect = sim_connect;
@@ -425,6 +433,85 @@ static bool after_page(const sim_host_t *h, int n) {
 
 static void link_ends(int i, uint8_t reason, unsigned int ms_between);
 
+/* A page that the loop did not see end: the one of another host whose link closed meanwhile, or that
+ * was cancelled */
+static void test_page_of_another(void) {
+    printf("[-] a host's turn waits for the page of another one\n");
+    sim_begin("1");
+    host_waits(ADDR_B, 0);
+    sim_run(42);               /* A's second turn, in the middle of its page */
+    int pages = SIM_B.pages;
+    g_host_connecting = false; /* as bt_main.c does when any link closes */
+    sim_run(46);
+    CHECK(loop_for(ADDR_B) && SIM_B.pages == pages && SIM_B.refused == 0, "a link closes while A is paged: B's turn, but no attempt before that page ended (%d refused)", SIM_B.refused);
+    CHECK(g_host_reconnect_attempts == s_turn_from, "and none is counted (%d of its turn)", g_host_reconnect_attempts - s_turn_from);
+    sim_run(52);
+    CHECK(SIM_B.pages == pages + 1 && SIM_B.last >= 47000, "it is paged when A's page ended (%d ms)", (int)SIM_B.last);
+    sim_run(SIM_ALL);
+    CHECK(SIM_A.refused + SIM_B.refused == 0 && SIM_A.pages >= 6 && SIM_B.pages >= 6, "to the end: A %d, B %d pages, %d refused", SIM_A.pages, SIM_B.pages, SIM_A.refused + SIM_B.refused);
+
+    sim_begin("1");
+    g_hosts[1].connected = true;
+    g_hosts[1].hid_cid = 0x42;
+    g_hosts[1].acl_handle = 0x4d;
+    g_active_host_idx = 1;
+    sim_run(24); /* A's second page */
+    g_host_connecting = false;
+    link_ends(1, 0x08, 0);
+    CHECK(loop_for(ADDR_B), "the keys' host B loses its link while A is paged: the loop is B's");
+    sim_run(60);
+    CHECK(SIM_B.refused == 0 && after_page(&SIM_B, 2), "its page begins when A's ended (%d ms, %d refused; it lost its turn)", (int)SIM_B.first, SIM_B.refused);
+
+    sim_begin("1");
+    sim_run(2);
+    stop_host_reconnect();
+    s_sim[0].setting_up = false; /* cancelled: its end is reported at once, the radio pages on */
+    host_open_failed(ADDR_A, 0, 0x16);
+    start_host_reconnect(ADDR_B, MAX_HOST_RECONNECT_ATTEMPTS);
+    sim_run(40);
+    CHECK(SIM_B.refused == 0 && after_page(&SIM_B, 1), "A's attempt is cancelled: B waits for the end of its page all the same (%d ms, %d refused)", (int)SIM_B.first, SIM_B.refused);
+
+    sim_begin("1");
+    sim_run(5);
+    s_sim_page_end = s_sim_ms;
+    s_sim_paged = NULL;
+    host_page_ended(ADDR_A); /* A's link is up; its HID channel is not yet */
+    host_waits(ADDR_B, 0);
+    stop_host_reconnect();
+    start_host_reconnect(ADDR_B, MAX_HOST_RECONNECT_ATTEMPTS);
+    CHECK(SIM_B.pages == 1 && SIM_B.refused == 0, "A answered its page: B is paged at once");
+
+    sim_begin("1");
+    s_sim_silent = true;
+    stop_host_reconnect();
+    start_host_reconnect(ADDR_B, MAX_HOST_RECONNECT_ATTEMPTS);
+    sim_run(15);
+    int before = SIM_B.pages;
+    sim_run(20);
+    CHECK(before == 0 && SIM_B.pages == 1, "a page whose end is never reported counts for %d s", HOST_PAGE_MAX_S);
+    s_sim_ms -= 3600 * 1000; /* the clock is set back while B is paged */
+    CHECK(!other_host_paged(ADDR_A), "a clock that is set back does not keep the others waiting");
+
+    sim_begin("1");
+    sim_run(2);
+    host_page_ended(ADDR_C);
+    CHECK(other_host_paged(ADDR_B), "C connects by itself while A is paged: A's page still runs");
+
+    sim_begin("1");
+    g_hosts[2].acl_handle = 0x4e;
+    host_page_ended(ADDR_A);
+    g_host_connecting = false;
+    try_connect_host_addr(ADDR_C);
+    CHECK(count_calls("hid_device_connect 03") == 1 && !host_page_runs(), "a host whose link is there already needs no page");
+
+    sim_end();
+    setup_hosts();
+    s_connect_status = 1;
+    try_connect_host_addr(ADDR_C);
+    s_connect_status = 0;
+    CHECK(count_calls("hid_device_connect 03") == 1 && !host_page_runs(), "nor does one whose request the stack did not take");
+}
+
 static void test_turns(void) {
     printf("[-] hosts that do not answer take turns\n");
     write_file(DEVICES_FILE, "{\"devices\":[{\"id\":\"1\",\"type\":\"BT\",\"bdaddr\":\"00:11:22:33:44:01\"},"
@@ -438,7 +525,8 @@ static void test_turns(void) {
     CHECK(after_page(&SIM_B, 1), "both of the activity: B's turn comes when A's page ended (%d ms)", (int)SIM_B.first);
     CHECK(!g_host_reconnect_active && rq_count() == 0, "both give up in the end");
     CHECK(SIM_A.pages >= 6 && SIM_B.pages >= 6, "each host is really paged (A %d, B %d times; B was twice)", SIM_A.pages, SIM_B.pages);
-    CHECK(SIM_A.refused + SIM_B.refused <= 1, "and no turn goes to refused attempts (%d; it was 22)", SIM_A.refused + SIM_B.refused);
+    CHECK(SIM_A.refused + SIM_B.refused == 0, "and no turn goes to refused attempts (%d; it was 22)", SIM_A.refused + SIM_B.refused);
+    test_page_of_another();
 
     sim_begin("2");
     host_waits(ADDR_B, 0); /* connected before a restart, for example */

@@ -932,6 +932,40 @@ void link_bt_device_to_addr(const char *dev_id, const char *addr_str) {
     }
 }
 
+/* The host the radio pages. It pages one host at a time and refuses a request for another one at once
+ * (0x0c), so another host's turn waits until this page has ended. g_host_connecting does not tell: any
+ * link that closes clears it, also while another host is paged. Nor does a failed attempt: a cancelled
+ * one leaves its page running. Only Connection Complete ends it (host_page_ended()), or the time the
+ * page of a host that is off takes (15.36 s), should that event get lost. */
+#define HOST_PAGE_MAX_S 16
+static bool s_page_runs;
+static bd_addr_t s_page_host;
+static time_t s_page_start;
+
+static bool host_page_runs(void) {
+    time_t s = time(NULL) - s_page_start;
+    return s_page_runs && s >= 0 && s <= HOST_PAGE_MAX_S; /* < 0: the clock was set back */
+}
+
+static bool other_host_paged(const uint8_t addr[6]) {
+    return host_page_runs() && memcmp(s_page_host, addr, 6) != 0;
+}
+
+/* An attempt for this host begins: it pages it, unless a page of it runs or its link is there */
+static void host_page_begins(const uint8_t addr[6]) {
+    if (host_page_runs()) return;
+    for (int i = 0; i < MAX_HOST_CONNS; i++) {
+        if (memcmp(g_hosts[i].addr, addr, 6) == 0 && g_hosts[i].acl_handle != HCI_CON_HANDLE_INVALID) return;
+    }
+    memcpy(s_page_host, addr, 6);
+    s_page_start = time(NULL);
+    s_page_runs = true;
+}
+
+void host_page_ended(const bd_addr_t addr) {
+    if (memcmp(s_page_host, addr, 6) == 0) s_page_runs = false;
+}
+
 /* An outgoing HID connection failed (also when it is cancelled: closing a channel that still waits
  * for its link reports "open failed" at once, inside hid_device_disconnect()). The reconnect loop is
  * restarted only for a host still in the table: a host that was just forgotten must stay gone. */
@@ -1326,7 +1360,7 @@ void try_connect_host_addr(const bd_addr_t addr) {
             return;
         }
     }
-    if (g_host_connecting && (time(NULL) - g_host_connecting_start) < 5) {
+    if (other_host_paged(addr) || (g_host_connecting && (time(NULL) - g_host_connecting_start) < 5)) {
         /* Another attempt is running: this host waits for its turn (the loop's own target is
          * tried again by the loop). It used to be skipped and never tried. */
         if (!(g_host_reconnect_active && memcmp(g_host_reconnect_target, addr, 6) == 0) && host_waits(addr, 0)) {
@@ -1369,9 +1403,11 @@ void try_connect_host_addr(const bd_addr_t addr) {
     }
 
     uint16_t cid = 0;
+    host_page_begins(addr);
     uint8_t status = hid_device_connect((uint8_t*)addr, &cid);
     if (status != ERROR_CODE_SUCCESS || cid == 0) {
         g_host_connecting = false;
+        host_page_ended(addr);
         if ((app_state == APP_SCANNING && !g_user_scan_active) || g_adv_listen_active) {
             gap_start_scan(); /* paused for the page above */
         }
@@ -1413,10 +1449,11 @@ static bool rq_skip_host(const uint8_t addr[6]) {
     return is_host_connected(addr) || host_manual_disconnect(addr) || host_try_over(addr);
 }
 
-/* The loop just started for a host that waited: its first page is an attempt too */
+/* The loop just started for a host that waited: its first page is an attempt too, but not one that
+ * still waits for the end of another host's page */
 static void host_turn_begins(int tries) {
     s_turn_from = tries;
-    g_host_reconnect_attempts = tries + 1;
+    g_host_reconnect_attempts = tries + (other_host_paged(g_host_reconnect_target) ? 0 : 1);
 }
 
 /* A loop ended (its host connected, or it gave up): the next waiting host gets its turn */
@@ -1534,7 +1571,8 @@ static void host_reconnect_timer_handler(btstack_timer_source_t *ts) {
         return;
     }
 
-    if (g_host_connecting && (time(NULL) - g_host_connecting_start) < 5) {
+    /* another host's page still runs: no attempt is lost to it */
+    if (other_host_paged(g_host_reconnect_target) || (g_host_connecting && (time(NULL) - g_host_connecting_start) < 5)) {
         btstack_run_loop_set_timer(&g_host_reconnect_timer, 1000);
         btstack_run_loop_add_timer(&g_host_reconnect_timer);
         return;
