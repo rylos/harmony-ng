@@ -1639,6 +1639,47 @@ describe('RemoteButtonsScreen', () => {
     });
   });
 
+  it('reports the presses of a key as events only, and gives a press back to nothing', async () => {
+    const eventOnly = { type: 'event_only', action: 'event_only' };
+    const { posts } = setup({ map: { activities: { '-1': { Guide: ampMute } } } });
+    await ready();
+    await userEvent.click(key('Guide'));
+    let editor = await screen.findByRole('dialog', { name: /Guide/ });
+    for (const press of ['Long press', 'Double press']) {
+      await userEvent.click(within(editor).getByRole('tab', { name: press }));
+      await userEvent.selectOptions(
+        within(editor).getByLabelText('Action type'),
+        'Event only (no command)',
+      );
+    }
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+    expect(key('Guide')).toHaveAccessibleName(
+      'Guide: Amp › Mute · Long press: Event only (no command) · Double press: Event only (no command) (Set here)',
+    );
+
+    // Back to nothing: the entry goes, and with it the wait for a double press.
+    await userEvent.click(key('Guide'));
+    editor = await screen.findByRole('dialog', { name: /Guide/ });
+    await userEvent.click(within(editor).getByRole('tab', { name: 'Double press' }));
+    expect(within(editor).getByLabelText('Action type')).toHaveValue('event_only');
+    await userEvent.selectOptions(within(editor).getByLabelText('Action type'), 'none');
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+    await userEvent.click(save());
+    const { activities: saved } = posts[0]!.body as RemoteSlotMap;
+    expect(saved['-1']!['Guide']).toEqual({ ...ampMute, longPress: eventOnly });
+  });
+
+  it('offers no event for a held screen button, which sends none', async () => {
+    const lights = { ...ampMute, label: 'Lights' };
+    setup({ activity: '100', map: { activities: { '100': { screen_buttons: [lights] } } } });
+    await ready();
+    await userEvent.click(screen.getByRole('button', { name: 'More for Lights' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Long and double press' }));
+    const editor = await screen.findByRole('dialog', { name: /Lights/ });
+    const options = within(within(editor).getByLabelText('Action type')).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).not.toContain('Event only (no command)');
+  });
+
   it("saves a change of a key's timing alone", async () => {
     const help = { type: 'help', action: 'help' };
     const { posts } = setup({

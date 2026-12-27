@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { setLocale } from '../../../lib/i18n/index.svelte';
 import type { Activity, Device, RemoteSlotMap } from '../../../lib/services/types';
 import {
+  actionKindOf,
   buildAction,
   emptyButtonMap,
   formFor,
@@ -164,6 +165,27 @@ describe('button-map', () => {
     // A script binding comes from elsewhere: the editor keeps it as it is.
     const script = { type: 'script', script: 'lights.sh' };
     expect(buildAction(form({ action: 'script' }), { devices, existing: script })).toEqual(script);
+  });
+
+  it('binds a press to its event only, without the command it had', () => {
+    const eventOnly = { type: 'event_only', action: 'event_only' };
+    const slider = { type: 'command', action: 'device_cmd', deviceId: '1', command: 'Dim', by: 5 };
+    for (const stage of ['short', 'longPress', 'doublePress'] as const) {
+      const draft = stage === 'short' ? slider : { [stage]: slider };
+      const fields = {
+        ...formFor(draft, stage, devices, activities),
+        action: 'event_only' as const,
+      };
+      expect(buildAction(fields, { devices, existing: slider })).toEqual(eventOnly);
+
+      const stored = stage === 'short' ? eventOnly : { [stage]: eventOnly };
+      expect(formFor(stored, stage, devices, activities).action).toBe('event_only');
+    }
+    // As the Hub reads it: "type" counts when there is no "action".
+    expect(actionKindOf({ type: 'event_only' })).toBe('event_only');
+    expect(summarizeBinding({ ...eventOnly, longPress: eventOnly }, names)).toBe(
+      'Event only (no command) · Long press: Event only (no command)',
+    );
   });
 
   it('reads the sleep minutes a number field gives, typed, emptied or out of range', () => {

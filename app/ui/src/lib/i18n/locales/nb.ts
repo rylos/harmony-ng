@@ -387,6 +387,7 @@ const nb: Catalog = {
     title: 'Drivere',
     usb_storage: 'USB-lagring',
     usb_wifi: 'USB Wi-Fi-adapter',
+    usb_wifi6: 'USB Wi-Fi 6/7-adapter',
     installing: 'Installerer fra oppdateringskilden…',
     installed: 'Installert',
     restart: 'Installert: start huben på nytt for å bruke adapteren',
@@ -1003,6 +1004,7 @@ const nb: Catalog = {
     stage_double: 'Dobbelttrykk',
     action_type: 'Handlingstype',
     action_none: 'Ikke tilordnet (gjør ingenting)',
+    action_event_only: 'Bare hendelse (ingen kommando)',
     action_command: 'Enhetskommando',
     action_activity_start: 'Start aktivitet',
     action_activity_stop: 'Stopp aktivitet (slå av)',
@@ -3129,9 +3131,10 @@ const nb: Catalog = {
       'En datamaskin som er koblet til hubens USB-port, kan lese og angi Wi-Fi-nettverket. Slå det av hvis andre kan koble til en kabel.',
     usb_adapter: 'USB Wi-Fi-adapter',
     usb_adapter_hint:
-      'En USB Wi-Fi 5-adapter som er koblet til ved oppstart, blir hubens Wi-Fi, med 5 GHz-nettverk.',
+      'En USB-adapter med Wi-Fi 5, 6 eller 7 som er koblet til ved oppstart, blir hubens Wi-Fi, med 5 GHz-nettverk. Wi-Fi 6 og 7 virker bare når systemet er på en USB-pinne.',
     usb_adapter_in_use: 'Adapteren er hubens Wi-Fi nå.',
-    usb_adapter_not_found: 'På, men ingen adapter ble funnet ved forrige oppstart.',
+    usb_adapter_not_found:
+      'På, men ingen adapter ble brukt ved forrige oppstart. Wi-Fi 6- og 7-adaptere fungerer bare når systemet er på en USB-minnepinne.',
     save_apply: 'Lagre og bruk',
     save_reboot: 'Lagre og start på nytt',
     ethernet_saved: 'Lagret: brukes fra neste oppstart av huben.',

@@ -119,6 +119,7 @@
   const actionOptions = $derived<SelectOption[]>(
     [
       { value: 'none', label: noneLabel },
+      ...(screenItem ? [] : [{ value: 'event_only', label: t('remotes.action_event_only') }]),
       { value: 'command', label: t('remotes.action_command') },
       { value: 'activity_start', label: t('remotes.action_activity_start') },
       { value: 'activity_stop', label: t('remotes.action_activity_stop') },

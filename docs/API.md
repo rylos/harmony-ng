@@ -351,8 +351,10 @@ Kernel module packages (Linux 6.18 system, [KERNEL_PACKAGES.md](KERNEL_PACKAGES.
 root file system leaves out, which the Hub downloads from its update source when they are needed,
 checked against the signed release manifest. `usb-storage` (USB sticks, with `mke2fs`: what the
 old data-on-stick mode needs until the Hub converts it to a stick system), `usb-wifi` (USB Wi-Fi 5
-adapters, with their firmware) and `usb-bluetooth` (a USB Bluetooth adapter next to the Hub's own
-radio, 6.10). A package fits only the system build it came from: the update source or an official branch must hold the release
+adapters, with their firmware), `usb-wifi6` (USB Wi-Fi 6/7 adapters: MT7921AU, MT7925, RTL8851BU,
+RTL8852BU, with their firmware; only listed and installed on a system on a USB stick, as the flash
+has no room for it) and `usb-bluetooth` (a USB Bluetooth adapter next to the Hub's own radio,
+6.10). A package fits only the system build it came from: the update source or an official branch must hold the release
 the Hub runs (else update first), and an update replaces the installed packages with its own.
 - **Response `200 OK`**:
   ```json
@@ -370,22 +372,23 @@ the Hub runs (else update first), and an update replaces the installed packages 
     names an adapter besides `default`, 6.10) or `adapter` (a USB Wi-Fi adapter
     was plugged in at boot, `driver` its driver: the built-in Wi-Fi stays until the package is
     installed and the Hub restarted).
-  - `used`: the Hub uses it (the data are on a stick, the adapter switch is on, `bt_adapters.json`
-    names a USB Bluetooth adapter): `remove` is refused, and an update always brings it, except
-    `usb-bluetooth`, which never stops an update: when it cannot come, the Hub installs it after the
-    restart and the adapter works from the one after.
-  - `restart_needed` (only when `true`): a restart takes the adapter. `usb-wifi`: installed after
-    the boot found the adapter. `usb-bluetooth`: installed while `bt_adapters.json` names an
-    adapter this boot did not load `btusb` for (the package came after the boot, or the adapter was
-    added to the file later).
+  - `used`: the Hub uses it (the data are on a stick, the adapter switch is on and it holds the
+    adapter's driver, `bt_adapters.json` names a USB Bluetooth adapter): `remove` is refused, and
+    an update always brings it, except `usb-bluetooth`, which never stops an update: when it cannot
+    come, the Hub installs it after the restart and the adapter works from the one after.
+  - `restart_needed` (only when `true`): a restart takes the adapter. `usb-wifi` / `usb-wifi6`:
+    installed after the boot found the adapter. `usb-bluetooth`: installed while `bt_adapters.json`
+    names an adapter this boot did not load `btusb` for (the package came after the boot, or the
+    adapter was added to the file later).
   - `busy`: an install or remove is running; `failed` (only when `true`) and `message` (the last
     output line) describe the last one. `update_required` (only when `true`): the install found only a
     newer system on the update source; the next software update (`POST /api/update-apply`)
     installs the package with that system.
-  - The Hub installs packages by itself: `usb-wifi` when the adapter switch is turned on
-    (`POST /api/ethernet-save` answers `package_install: true` then) and when the boot finds an
-    adapter without it; `usb-bluetooth` when the boot finds `bt_adapters.json` naming an adapter
-    besides `default` without it; `usb-storage` when a USB stick is formatted from the flash
+  - The Hub installs packages by itself: the adapter's package when the adapter switch is turned on
+    (`usb-wifi6` when a boot found a Wi-Fi 6/7 adapter without it, else `usb-wifi`;
+    `POST /api/ethernet-save` answers `package_install: true` then) and when the boot finds an
+    adapter without its package; `usb-bluetooth` when the boot finds `bt_adapters.json` naming an
+    adapter besides `default` without it; `usb-storage` when a USB stick is formatted from the flash
     system. An update brings every package that is `used`, or does not update the system, except
     `usb-bluetooth` (installed after the restart when it cannot come); the other installed ones
     when there is room.
@@ -398,8 +401,10 @@ the Hub runs (else update first), and an update replaces the installed packages 
     `/cache/kernel6/pkg` on flash (refused when RAM or the flash lacks room; only a newer release
     on the source: `update_required`). A USB Wi-Fi adapter is taken at the next restart; the USB stick
     drivers work at once.
-  - `remove`: refused for `usb-storage` while the data are on a stick, for `usb-wifi` while the
-    adapter switch is on, and for a package whose driver is loaded.
+  - `remove`: refused for `usb-storage` while the data are on a stick, for the adapter's package
+    (`usb-wifi` or `usb-wifi6`) while the adapter switch is on, for `usb-bluetooth` while
+    `bt_adapters.json` names an adapter besides `default`, and for a package whose driver is
+    loaded.
 - **Response `202 Accepted`**: `{"ok": true, "status": "running", "action": "install", "name": "usb-wifi"}`;
   follow `busy` in `GET /api/kernel-packages`. **`400`**: unknown action, or a name that is not a
   package of this system. **`409`**: an install or remove is running.
@@ -1010,6 +1015,13 @@ Returns running version, commit hash, build date, architecture, and whether an u
   again on the PC from the official remote firmware and copies it to a Hub that lacks it, once
   there is room (for example with the data on a USB stick). An update that would not fit anyway
   removes nothing.
+  **32 MB Hubs** (less than 48000 KB of `MemTotal`, not on a USB stick system): the package and the
+  kernel image do not fit in RAM together. The kernel image is fetched and checked, dropped, and
+  fetched and checked again once the programs are installed. When the second fetch fails, the
+  kernel and the root file system stay the old ones, and the update is `failed` and offered again.
+  The programs and the web UI are fetched file by file; of `hub_ota.tar.gz` only the scripts and
+  the CA bundle are unpacked. A release that does not list the single programs (a development
+  build) and a crossing (2.5) still use the whole package.
   **Going back by itself** (`/data/harmony/update_trial.sh`): an installed update is on trial until
   `hub_daemon` answers `/health`, `hub_rf` answers on its local port and `hub_btstack` runs, all for
   2 minutes without a restart. `hub_rf` and `hub_btstack` count only when they worked before the
@@ -5012,6 +5024,7 @@ Returns physical button and screen mappings for the remote in the slot (1 to 6).
 - **Remote Model Awareness**: Mappings apply to any paired remote in that slot: a Harmony touchscreen remote (Elite, Ultimate), Harmony Companion, or Harmony Smart Control.
 - **Which mapping a key uses**: the running activity's entry under `activities`. A key that activity does not map, or any key while nothing runs, uses the `"-1"` entry, then `"default"`, then the map's only activity when the map has exactly one. With several activities and neither `"-1"` nor `"default"`, the key is not sent. The "only activity" counts the non-empty entries in the map. A `"-1"` or `"default"` entry, or a key binding, that is not an object (`null` in a hand-edited map) binds nothing and ends the search. This also covers `activity_start` bindings: a Companion or Smart Control activity key bound in one activity's entry starts nothing from Off or from the other activities; put keys meant for every activity and for Off under `"-1"`. `PowerOffActivity` (Off) is looked up the same way on the remotes that send it (Companion, Smart Control, Smart Keyboard): see Off below; a touchscreen remote ends the activity itself. A key pressed while the remote browses a device uses that device's entry under `devices`, then the device command with the button's name.
 - **Sleep timer binding**: a key, or an entry of an activity's `screen_buttons` or `favorites`, bound as `{"action": "sleep_timer"}` opens the remote's Sleep Timer screen, where the user picks a duration or Cancel (4.4a); on a remote without that screen the press does nothing. `{"action": "sleep_timer", "minutes": 30}` starts the timer for the running activity directly on the press, `"minutes": 0` cancels it. A screen button or favourite bound this way has a `label` and an `icon` like the others, and no `deviceId` or `command`.
+- **Event only**: a key, or its `longPress` or `doublePress`, bound as `{"action": "event_only"}` runs nothing: the Hub only sends the `button` event (10.13). On `longPress` or `doublePress` it makes the Hub tell the presses apart, so the events carry `pressType`. A press alone gives `press` and `release` without a `pressType`, as an unbound key does, but it keeps the key from the fallback entry's binding, and `PowerOffActivity` from ending the activity. For `POST /api/activity-key` such a press is `unbound` (4.12). A screen button or favourite sends no event for it.
 - **Screen remote options of an activity** (sent only to remotes whose software reports them):
   `numpadDisabled` (true: no number pad in this activity), `startPage` (the page the remote opens
   the activity on, after a switch to it, when the Hub reports it, and on a tap on it in the
@@ -5807,8 +5820,8 @@ Exports complete hub configuration bundle or individual configuration elements.
 
 ### 9.2 Import Configuration
 #### `POST /import`
-Imports and atomically applies configuration files or full bundle (`target` `bundle`, or `all`
-as the new web UI calls it). The stored `HomeAssistant` devices (12.3) stay, after the imported
+Imports and atomically applies configuration files or full bundle (`target` `bundle`, or `all`,
+an alias of `bundle` kept for older clients). The stored `HomeAssistant` devices (12.3) stay, after the imported
 devices; those in the imported file are ignored. On a Hub with no `HomeAssistant` device and no
 stored instance, the file's `HomeAssistant` devices that have `ha.key` are taken instead, with
 their ids and out of the export until the first catalog (12.3 "Import on a Hub without them").
@@ -6833,9 +6846,7 @@ admin (8.1), and port 8088 (1.12) is never authenticated.
   `DELETE /api/auth/tokens`; deleting an account also deletes its tokens; one already gone counts as
   deleted) and Keep all; the account logged in is never offered. The switch ends every session, so
   the list is kept until an admin is logged in: the legacy UI asks for the login and shows it then,
-  and its Users page can open the last list of the session again; the new web UI (whose only way to
-  turn authentication on is a restore) keeps it for the browser session, shows the names with a
-  hint to log in on the Users page while nobody is logged in, and the full list once an admin is.
+  and its Users page can open the last list of the session again.
   The new app (`app/ui`) signs in again with the admin password typed with the switch and shows
   the list on Users and access once an admin is signed in, where a banner opens it again while the
   app runs.

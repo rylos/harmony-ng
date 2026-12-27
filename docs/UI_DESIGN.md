@@ -1,11 +1,22 @@
 # Harmony-NG app design
 
-Design document, version 0.3 (2026-12-22) for roadmap phase 5 (discussion #314), open to revision
-and contributions. Changes in 0.3, from the feedback in discussion #997: wide windows use their
-width (6.1), the activity bar has a place and a form (6.2), row actions and tabs show without an
-extra click when there is room (6.2, 7.4, 7.5), and an existing activity is saved from any step
-(10.2). Windows under 840 px keep their layout, except that the activity bar is on the Remote tab
-only there too.
+Design document, version 0.4 (2026-12-27) for roadmap phase 5 (discussion #314), open to revision
+and contributions.
+
+Changes in 0.4, from the later feedback in discussion #997, all on `main`:
+
+- A tablet held upright has the rail on the left and the activity bar, as one on its side; only
+  compact windows have the bottom bar and no activity bar (6.1, 6.2).
+- The activity bar is one row that scrolls sideways (6.2).
+- The rows of Activities and Devices look and behave the same, with a `>` last (6.2, 7.4, 7.5).
+- The running remote has the activity's name as a small title, with its buttons on the same row, the
+  volume keys above the arrows and three places of the user's choice below them (7.3).
+- The web remote is edited in place, and the physical remotes have one page (7.3, 7.6). The design
+  of both is in [`BUTTON_EDITING_DESIGN.md`](BUTTON_EDITING_DESIGN.md).
+
+Changes in 0.3, from the first feedback there: wide windows use their width (6.1), the activity bar
+is on the Remote tab only (6.2), row actions and tabs show without an extra click when there is room
+(6.2, 7.4, 7.5), and an existing activity is saved from any step (10.2).
 
 Status: the web app (`app/ui`) is built and is the Hub's default page; the
 [parity report](PARITY_REPORT.md) lists what is missing. The Android, iOS and desktop apps are open.
@@ -99,6 +110,8 @@ canvas is 4.1:1 (dark) and 4.5:1 (light), enough for borders, not used for text.
 - **Power and destructive actions use the power container**, never primary.
 - **Yellow means "look at this"**: unknown state, a remote out of sync, dry-run mode.
 - A key with no command stays in place, at 35% opacity, and does nothing.
+- **A button's own colour** (red, green, yellow or blue, chosen in "Edit web remote") is a tint of its
+  key made from the colour key tokens, so its label stays readable in every theme.
 - No colour outside the tokens. A new need gets a new token with values for every theme.
 - State is never shown by colour alone: a dot or tint always comes with a word or an icon.
 
@@ -722,8 +735,8 @@ need USB or SSH and exist only in the desktop app.
 ## 17. Moving from today's apps
 
 1. A new app (Svelte 5, Tauri 2), built by CI from the start and served by the Hub on request;
-   tokens and base components (section 3 to 5, 8); icons instead of emoji. `frontend/` gets no
-   more changes from here.
+   tokens and base components (section 3 to 5, 8); icons instead of emoji. The previous v3 web
+   UI gets no more changes from here (now removed).
 2. Navigation: four tabs, routes, sub-page top bar; today's sections moved as in 6.3 without
    changing what they do.
 3. Remote tab (7.1 to 7.3) with the state strip, More keys, Switch activity, Fix it.
@@ -737,7 +750,7 @@ need USB or SSH and exist only in the desktop app.
 
 The new app is the Hub's default web UI: `/` is redirected to `/app/`. The legacy web UI stays
 at `/index.html` (and at `/` on a Hub without the app) until the new app has every function it
-has, then it and `frontend/` are retired.
+has, then it is retired.
 
 ## 18. Do and don't
 
@@ -757,10 +770,7 @@ has, then it and `frontend/` are retired.
 ## 19. Open questions
 
 - Whether the light theme is wanted in the first release or after step 6.
-- Editing the on-screen buttons in place, with drag and drop, and choosing which keys an activity
-  shows (#997). It needs a design of its own that also works by touch and by keyboard, together
-  with one place to edit the web remote and the physical remotes (#848).
 - Signing: Windows (SignPath Foundation offers free signing to open-source projects), macOS and
   iOS (Apple developer account). Until then macOS builds are unsigned and documented.
-- Proposed in #314 (2026-11-30): a new app rather than `frontend/` or the legacy UI; Svelte 5;
+- Proposed in #314 (2026-11-30): a new app rather than the legacy UI or the retired v3 UI; Svelte 5;
   Tauri 2 for desktop and phones; the device tools in a Rust library inside the app.

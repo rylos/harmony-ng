@@ -1,4 +1,4 @@
-// Both web UIs: "Forget" on a Bluetooth host asks first, then calls POST /api/bt-forget-host with
+// The web UI: "Forget" on a Bluetooth host asks first, then calls POST /api/bt-forget-host with
 // the host's address; the confirmation says where the keys of the host's devices go now; the texts
 // exist in every language.
 // Runs in Node with a minimal stand-in DOM: no browser, no Hub.
@@ -57,54 +57,7 @@ async function check(name, fn) {
     console.log(`    FAIL ${name}: ${err.message}`);
   }
 }
-const tick = () => new Promise(r => setTimeout(r, 0));
 const ADDR = '00:11:22:33:44:01'; // test address, not a real device
-
-// ---- new UI: the host list of the Bluetooth view ----
-const { api } = await import('../frontend/src/api/index.js');
-const { confirm } = await import('../frontend/src/components/confirm.js');
-const enNew = (await import('../frontend/src/i18n/en.js')).default;
-let forgotten = [];
-let asked = [];
-let answerYes = true;
-api.getBtStatus = async () => ({ state: 'ready', hosts: [{ addr: ADDR, name: 'Old TV', connected: false, paired: true }] });
-api.forgetBtHost = async addr => { forgotten.push(addr); return { ok: true }; };
-confirm.ask = async opts => { asked.push(opts); return answerYes; };
-
-async function newUiForgetButton() {
-  let mod;
-  try { mod = await import('../frontend/src/views/setup/bt-hosts.js'); } catch (e) { throw new Error('view does not load: ' + e.message); }
-  const view = mod.createView();
-  for (let i = 0; i < 5; i++) await tick();
-  const btn = [...view.walk()].find(n => n.tagName === 'button' && n.textContent === (enNew.bt_forget_host || 'Forget'));
-  assert.ok(btn, 'no Forget button on the host');
-  return btn;
-}
-
-await check('new UI: Forget asks, then posts the host address', async () => {
-  const btn = await newUiForgetButton();
-  forgotten = []; asked = []; answerYes = true;
-  for (const fn of btn.listeners.click || []) await fn();
-  assert.equal(asked.length, 1, 'no confirmation');
-  assert.ok(asked[0].danger && asked[0].message.includes('Old TV') && asked[0].message.includes(ADDR), 'confirmation without name or address');
-  assert.ok(!asked[0].message.includes('{name}'), 'a {name} left in the text');
-  assert.deepEqual(forgotten, [ADDR]);
-});
-
-await check('new UI: Cancel forgets nothing', async () => {
-  const btn = await newUiForgetButton();
-  forgotten = []; answerYes = false;
-  for (const fn of btn.listeners.click || []) await fn();
-  assert.deepEqual(forgotten, []);
-});
-
-await check('new UI: the API client posts the address', async () => {
-  const { createBluetoothApi } = await import('../frontend/src/api/bluetooth.js');
-  const calls = [];
-  const c = createBluetoothApi({ postJson: async (path, b) => { calls.push([path, b]); return { ok: true }; } });
-  await c.forgetBtHost(ADDR);
-  assert.deepEqual(calls, [['/api/bt-forget-host', { addr: ADDR }]]);
-});
 
 // ---- legacy UI ----
 await check('legacy UI: the host list has a Forget button wired to the flow', async () => {
@@ -140,7 +93,7 @@ await check('legacy UI: the API client posts the address', async () => {
 });
 
 const KEYS = ['bt_forget_host', 'bt_forget_host_title', 'bt_forget_host_confirm', 'bt_host_forgotten', 'bt_forget_failed'];
-for (const app of ['frontend', 'android-app']) {
+for (const app of ['android-app']) {
   for (const lang of ['en', 'de', 'fr', 'nl', 'es', 'it', 'nb', 'nn']) {
     await check(`${app} ${lang}: the Forget texts exist`, async () => {
       const dict = (await import(`../${app}/src/i18n/${lang}.js`)).default;
@@ -151,8 +104,8 @@ for (const app of ['frontend', 'android-app']) {
 }
 
 if (failures) {
-  console.log(`[-] test_frontend_bt_forget: ${failures} failed`);
+  console.log(`[-] test_webui_bt_forget: ${failures} failed`);
   process.exit(1);
 }
-console.log('[+] test_frontend_bt_forget: both UIs can forget a Bluetooth host');
+console.log('[+] test_webui_bt_forget: legacy UI can forget a Bluetooth host');
 process.exit(0);

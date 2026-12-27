@@ -33,6 +33,7 @@
     "kpkg.title",
     "kpkg.usb_storage",
     "kpkg.usb_wifi",
+    "kpkg.usb_wifi6",
     "kpkg.installing",
     "kpkg.installed",
     "kpkg.restart",
@@ -3193,7 +3194,8 @@
     "bt_adapters.waiting",
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
-    "bt_adapters.saved_restart"
+    "bt_adapters.saved_restart",
+    "remotes.action_event_only"
   ],
   "es": [
     "b25.typing",
@@ -3228,6 +3230,7 @@
     "kpkg.title",
     "kpkg.usb_storage",
     "kpkg.usb_wifi",
+    "kpkg.usb_wifi6",
     "kpkg.installing",
     "kpkg.installed",
     "kpkg.restart",
@@ -6390,7 +6393,8 @@
     "bt_adapters.waiting",
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
-    "bt_adapters.saved_restart"
+    "bt_adapters.saved_restart",
+    "remotes.action_event_only"
   ],
   "fr": [
     "b25.typing",
@@ -6425,6 +6429,7 @@
     "kpkg.title",
     "kpkg.usb_storage",
     "kpkg.usb_wifi",
+    "kpkg.usb_wifi6",
     "kpkg.installing",
     "kpkg.installed",
     "kpkg.restart",
@@ -9588,7 +9593,8 @@
     "bt_adapters.waiting",
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
-    "bt_adapters.saved_restart"
+    "bt_adapters.saved_restart",
+    "remotes.action_event_only"
   ],
   "it": [
     "b25.typing",
@@ -9623,6 +9629,7 @@
     "kpkg.title",
     "kpkg.usb_storage",
     "kpkg.usb_wifi",
+    "kpkg.usb_wifi6",
     "kpkg.installing",
     "kpkg.installed",
     "kpkg.restart",
@@ -12785,7 +12792,8 @@
     "bt_adapters.waiting",
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
-    "bt_adapters.saved_restart"
+    "bt_adapters.saved_restart",
+    "remotes.action_event_only"
   ],
   "nl": [
     "b25.typing",
@@ -12820,6 +12828,7 @@
     "kpkg.title",
     "kpkg.usb_storage",
     "kpkg.usb_wifi",
+    "kpkg.usb_wifi6",
     "kpkg.installing",
     "kpkg.installed",
     "kpkg.restart",
@@ -15983,7 +15992,8 @@
     "bt_adapters.waiting",
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
-    "bt_adapters.saved_restart"
+    "bt_adapters.saved_restart",
+    "remotes.action_event_only"
   ],
   "nb": [
     "b25.typing",
@@ -16246,6 +16256,7 @@
     "kpkg.title",
     "kpkg.usb_storage",
     "kpkg.usb_wifi",
+    "kpkg.usb_wifi6",
     "kpkg.installing",
     "kpkg.installed",
     "kpkg.restart",
@@ -19276,7 +19287,8 @@
     "bt_adapters.waiting",
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
-    "bt_adapters.saved_restart"
+    "bt_adapters.saved_restart",
+    "remotes.action_event_only"
   ],
   "nn": [
     "b25.typing",
@@ -19539,6 +19551,7 @@
     "kpkg.title",
     "kpkg.usb_storage",
     "kpkg.usb_wifi",
+    "kpkg.usb_wifi6",
     "kpkg.installing",
     "kpkg.installed",
     "kpkg.restart",
@@ -22569,6 +22582,7 @@
     "bt_adapters.waiting",
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
-    "bt_adapters.saved_restart"
+    "bt_adapters.saved_restart",
+    "remotes.action_event_only"
   ]
 }
