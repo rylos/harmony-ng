@@ -199,6 +199,16 @@ const nb: Catalog = {
       'Et tall fra {low} til {high}. Til da lagres den uten verdi, og Huben sender ingenting.',
     not_an_option:
       '{value} tilbys ikke nå. Verdien blir lagret, og Huben sender ingenting før enheten tilbyr den igjen.',
+    way: 'Hva et trykk gjør',
+    set: 'Sett til',
+    increase: 'Øk med',
+    decrease: 'Reduser med',
+    amount: 'Mengde ({unit})',
+    amount_hint: 'I trinn på {step}, opptil {max} {unit}, fra verdien enheten har da.',
+    by_range:
+      'Et tall opptil {max} {unit}, større enn 0. Til da lagres den uten verdi, og Huben sender ingenting.',
+    no_by:
+      'Home Assistant tilbyr ikke trinn for denne kommandoen nå. Huben sender ingenting før det skjer.',
   },
   device_new: {
     add: 'Legg til enhet',
@@ -1033,7 +1043,6 @@ const nb: Catalog = {
     changed_elsewhere:
       'Tastetilordningen er endret på huben. Last den inn på nytt for å se endringen; endringene du ikke har lagret, går da tapt.',
     reload: 'Last inn på nytt',
-    copy: 'Kopier fra en plass',
     copy_title: 'Kopier til plass {slot}',
     copy_message:
       'Huben erstatter den lagrede tastetilordningen for denne plassen med den fra den andre plassen.',
@@ -1054,6 +1063,27 @@ const nb: Catalog = {
     copy_empty:
       'Ingenting ble kopiert. Kilden har ingen knappetilordninger som denne fjernkontrollen kan bruke.',
     copy_failed: 'Huben kopierte ikke plassen: {error}',
+    copy_web: 'Nettfjernkontroll · {activity}',
+    copy_web_title: 'Kopier til nettfjernkontrollen',
+    copy_keys_message:
+      'Kopierer enhetskommandoene til tastene som begge fjernkontrollene har, bare i denne aktiviteten. Ingenting sendes til huben før du lagrer.',
+    copy_keys_none: 'Ingenting å kopiere: ingen taster ville blitt endret.',
+    copy_keys_changed: {
+      one: '{count} tast endres: {keys}',
+      other: '{count} taster endres: {keys}',
+    },
+    copy_keys_same: {
+      one: '{count} tast sender allerede det samme: {keys}',
+      other: '{count} taster sender allerede det samme: {keys}',
+    },
+    copy_skipped_source: 'Hoppet over, ingen enhetskommando i kilden: {keys}',
+    copy_skipped_kept: 'Hoppet over, brukt til noe annet på denne fjernkontrollen: {keys}',
+    copy_skipped_absent: 'Hoppet over, vises ikke på nettfjernkontrollen: {keys}',
+    keys_copied: {
+      one: '{count} tast kopiert. Lagre for å beholde den.',
+      other: '{count} taster kopiert. Lagre for å beholde dem.',
+    },
+    copy_web_failed: 'Nettfjernkontrollen kunne ikke leses: {error}',
     picture_label: 'Taster på fjernkontrollen',
     live_hint: 'Trykk på en tast på fjernkontrollen for å finne den her.',
     live_last: 'Sist trykket på fjernkontrollen: {key}',
@@ -2677,6 +2707,8 @@ const nb: Catalog = {
     problem_step_command_missing: '{sequence}, trinn {step}: velg en kommando.',
     problem_step_command_unknown:
       '{sequence}, trinn {step}: {device} har ingen kommando {command}.',
+    problem_step_value_missing:
+      '{sequence}, trinn {step}: {command} på {device} har ingen verdi ennå, så huben sender ingenting. Velg en i trinnet.',
     problem_step_device_outside:
       '{sequence}, trinn {step}: {device} er ikke en av aktivitetens enheter, så huben slår den ikke på.',
     problem_step_unconfirmed:

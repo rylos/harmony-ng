@@ -58,6 +58,11 @@
     plugin.device_definition?.config_fields?.find((field) => field.key === 'port'),
   );
   const deviceHref = $derived(plugin.device_definition ? addDeviceHref(plugin.id) : null);
+  const docsUrl = $derived(
+    plugin.manifest?.homepage && /^https?:\/\//i.test(plugin.manifest.homepage)
+      ? plugin.manifest.homepage
+      : null,
+  );
   const deviceType = $derived(
     plugin.device_definition?.display_name ?? plugin.device_definition?.device_type,
   );
@@ -174,6 +179,11 @@
     {/if}
     {#if deviceHref}
       <a class="link" href={deviceHref}>{t('plugins.add_device')}</a>
+    {/if}
+    {#if docsUrl}
+      <a class="link" href={docsUrl} target="_blank" rel="noopener noreferrer">
+        {t('plugins.docs')}
+      </a>
     {/if}
     <Button
       context={nameId}

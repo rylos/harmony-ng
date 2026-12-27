@@ -8,11 +8,12 @@ import {
 import type { Device } from '../../lib/services/types';
 import { isRecord } from '../../lib/util/guards';
 import {
-  holdRepeats,
+  bindingRepeats,
   isKeyRole,
   isRoleCommand,
   KEY_COLOURS,
   roleKey,
+  sentName,
   type KeyBindings,
   type KeyRole,
   type RemoteKey,
@@ -214,6 +215,8 @@ export interface WebRemote {
   /** The three places below the arrows; none with the block hidden. */
   below: (RemoteKey | null)[];
   sections: ShownSection[];
+  /** The key shown for one of the app's roles; null when the remote has none. */
+  placed: (role: KeyRole) => RemoteKey | null;
   /** The key a keyboard key presses: the one shown for the role, else the app's own. */
   key: (role: KeyRole) => RemoteKey | null;
 }
@@ -240,13 +243,15 @@ export function webRemote(
     title: sectionTitle(section),
     keys: shown(section.keys),
   }));
-  const placed = [...Object.values(block ?? {}), ...below, ...sections.flatMap(({ keys }) => keys)];
+  const all = [...Object.values(block ?? {}), ...below, ...sections.flatMap(({ keys }) => keys)];
+  const placed = (role: KeyRole) => all.find((key) => key?.role === role) ?? null;
   return {
     block,
     below,
     sections,
+    placed,
     key: (role) =>
-      placed.find((key) => key?.role === role) ??
+      placed(role) ??
       ((BLOCK_KEYS as readonly KeyRole[]).includes(role) ? null : roleKey(role, bindings)),
   };
 }
@@ -287,13 +292,13 @@ function webKey(stored: WebKey, bindings: KeyBindings, devices: readonly Device[
   const command = own?.binding?.command;
   const caption =
     (typeof cell.label === 'string' && cell.label.trim()) ||
-    (command && !isRoleCommand(role, command.name) ? command.name : undefined);
+    (command && !isRoleCommand(role, command.name) ? sentName(own!.binding!) : undefined);
   return {
     role,
     label: caption ?? key.label,
     captioned: caption !== undefined,
     binding,
-    repeats: cell.holdRepeat ?? (binding !== null && holdRepeats(binding.command)),
+    repeats: cell.holdRepeat ?? (binding !== null && bindingRepeats(binding, undefined, devices)),
     // The four colour keys keep theirs.
     tint: (KEY_COLOURS as readonly KeyRole[]).includes(role) ? undefined : tintOf(cell.variant),
   };
