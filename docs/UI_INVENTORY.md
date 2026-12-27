@@ -232,7 +232,7 @@ Legacy: `#view-ir`, `app/app_devices_studio.js`, `app/app_devices_irdb.js`,
 | 7.1.01 | New device: name, type (IR, BT, MQTT, HTTP, TCP, Combined, plugin types), manufacturer, model, icon (23 types and full picker) | `#studioNewDeviceBox`, `submitNewDeviceProfile` | 🟡 IR and plugin types only, no icon | 7.5 add device | ☑ #537 (name, type, manufacturer, model, the 23 icons), #618 (the full picker) |
 | 7.1.02 | Combined device: tick the transports (IR, BT, HTTP, TCP, MQTT, plugin) and pick the plugins, one or more since #395, each with its settings | `#newDeviceTransportsWrap`, `submitNewCombinedDevice` | ❌ | 7.5 | ☑ #537 |
 | 7.1.03 | Plugin type not installed: offer to install it first | `ensurePluginInstalled` | ❌ | 7.5 | ☑ #537 |
-| 7.1.04 | Plugin device that needs pairing (TV PIN, listen mode) | `handleDeviceTypeChanged`, `openPluginPairingModal`, `runListenPairing` | ✅ `plugin-pairing.js` | 7.5 | ☑ #537 |
+| 7.1.04 | Plugin device that needs pairing (TV PIN, listen mode) | `handleDeviceTypeChanged`, `openPluginPairingModal`, `runListenPairing` | ✅ `plugin-pairing.js` | 7.5 | ☑ #537; a plugin's `qr` text is drawn as a QR code under the message (new) |
 | 7.1.05 | From template (Denon, Kodi, Sonos, ...): search, pick, fill the fields, transports; installs the plugin it needs | `#tplModal`, `openTemplatePicker`, `createDeviceFromTemplate` | ❌ | 7.5 | ☑ #537 |
 | 7.1.06 | A new plugin device, also a Combined one or one from a template, gets the command sequences among the plugin's default commands (`transport: "macro"`), with their steps and `stopOnError` (#609) | `plugin_fields.js` `pluginDefaultCommand`, `pluginCombinedCommand`, `device_templates.js` | 🟡 plugin devices only | 7.5 | ☑ #609 |
 | 7.1.07 | Combine devices: tick 2 to 8 devices in order (the first one's settings lead), name the new Combined device, download a full backup first, preview what moves (renamed commands, activities, devices, remote maps and layouts), then combine: the Hub moves every reference and deletes the old devices, all or nothing (`docs/API.md` 3.11) | not in the legacy UI | ❌ | 7.5 | ☑ |
@@ -458,7 +458,7 @@ Legacy: `#view-plugins`, `app/app_plugins.js`. `frontend/`: `views/setup/plugins
 
 | ID | Function | Legacy source | `frontend/` | Target | New app |
 |---|---|---|---|---|---|
-| 15.01 | Installed: Hub storage bar, status (running, stopped, disabled), enable, start, stop, restart, uninstall | `renderInstalledPlugins` | 🟡 no start, no stop | 7.6 Plugins | ☑ #516 |
+| 15.01 | Installed: Hub storage bar, status (running, stopped, disabled, on-demand), enable, start, stop, restart, uninstall | `renderInstalledPlugins` | 🟡 no start, no stop | 7.6 Plugins | ☑ #516 |
 | 15.02 | Pull a plugin's files again | `renderInstalledPlugins` (`/api/plugins/pull`) | ❌ | 7.6 Plugins | ☑ #516 |
 | 15.03 | "Add device" and "Pair with TV" from a plugin card | `renderInstalledPlugins`, `openAddDeviceForPlugin` | ❌ | 7.6 Plugins, 7.5 | ☑ Pair with TV: #516; Add device: #537 |
 | 15.04 | Marketplace: catalog, supported devices, install, installed mark, "Update to v{version}", "Needs Harmony-NG {version}" badge in place of Install | `renderMarketplaceCatalog` | ✅ plus a docs link | 7.6 Plugins, 7.6 Updates | ☑ #516; "Update to v{version}" moved to Settings, Updates, after the Hub's, with the rebuild of a plugin built for another platform; the card links there (#922) |

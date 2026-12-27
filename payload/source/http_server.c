@@ -298,7 +298,7 @@ static long http_body_limit(const char *req) {
         { "POST /api/custom-icons", HTTP_BODY_MAX_LARGE },
         /* a plugin archive sent as base64 JSON: the android-tv archive alone is over 64 KB */
         { "POST /api/plugins/install", HTTP_BODY_MAX_LARGE },
-        /* a remote plugin package (1 MB at most) as base64 JSON */
+        /* a remote plugin package as base64 JSON (2 MB of body: about 1.5 MB of package) */
         { "POST /api/remote-plugins/install", HTTP_BODY_MAX_LARGE },
         { "POST /api/rf-mapping-save", HTTP_BODY_MAX_MAP },
         { "POST /api/remote-mapping-save", HTTP_BODY_MAX_MAP },

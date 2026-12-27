@@ -986,6 +986,15 @@ class KernelPackages(unittest.TestCase):
         (box / "cache/kernel6/usb-storage").write_text("1234-abcd\n")
         out = subprocess.check_output(["sh", "-c", cmd], text=True).splitlines()
         self.assertEqual(sorted(set(out)), ["usb-storage", "usb-wifi"])
+        # a Bluetooth dongle in bt_adapters.json, as update.sh kpkg_bt_on
+        (box / "data/harmony/config").mkdir()
+        (box / "data/harmony/config/bt_adapters.json").write_text('{"adapters": [{"id": "default"}]}')
+        out = subprocess.check_output(["sh", "-c", cmd], text=True).splitlines()
+        self.assertNotIn("usb-bluetooth", out)
+        (box / "data/harmony/config/bt_adapters.json").write_text(
+            '{"adapters": [{"id": "default"}, {"id" : "usb1"}]}')
+        out = subprocess.check_output(["sh", "-c", cmd], text=True).splitlines()
+        self.assertIn("usb-bluetooth", out)
 
     def sandbox_hub(self, mv: str = ""):
         """A hub whose commands run in self.root/hub; mv: a shell function in place of mv"""

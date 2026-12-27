@@ -243,6 +243,20 @@ static void review_cases(void) {
     free(used);
     cJSON_Delete(act);
 
+    /* #1203: powering a device more than once, or with the other direction in the sequence */
+    act = cJSON_Parse("{\"deviceIds\":[\"1\",\"3\"],\"startSequence\":[{\"type\":\"Command\",\"deviceId\":\"1\",\"command\":\"PowerOff\"},"
+                      "{\"type\":\"Delay\",\"delay\":2000},{\"type\":\"Command\",\"deviceId\":\"1\",\"command\":\"PowerOn\"}],"
+                      "\"stopSequence\":[{\"type\":\"Command\",\"deviceId\":\"1\",\"command\":\"PowerOff\"},"
+                      "{\"type\":\"Delay\",\"delay\":1000},{\"type\":\"Command\",\"deviceId\":\"1\",\"command\":\"PowerOff\"}]}");
+    CHECK(device_combine_power_steps(act, devs, remap, &wait) == 2, "double power and opposite direction keep their steps");
+    start = seq_commands(act, "startSequence");
+    stop = seq_commands(act, "stopSequence");
+    CHECK(start && strstr(start, "PowerOff||PowerOn") != NULL, "PowerOff then PowerOn in startSequence stays");
+    CHECK(stop && strstr(stop, "PowerOff||PowerOff") != NULL, "two PowerOff steps in stopSequence stay");
+    free(start);
+    free(stop);
+    cJSON_Delete(act);
+
     printf("[-] the warm-up\n");
     static const struct { const char *dev; double wait; int want; } warm[] = {
         {"{\"powerOnDelay\":3000}", 2000, 3000}, {"{\"powerOnDelay\":3000}", 4000, 4000}, {"{}", 1000, -1},

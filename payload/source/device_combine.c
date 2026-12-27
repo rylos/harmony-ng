@@ -543,9 +543,14 @@ int device_combine_power_steps(cJSON *act, const cJSON *devices, const cJSON *re
         const cJSON *r, *p;
         cJSON_ArrayForEach(r, remap) {
             const cJSON *src = find_device(devices, r->string);
+            int seen = 0;
             cJSON_ArrayForEach(p, seq) {
-                if (!powers_source(p, src, r->string, on)) continue;
+                if (!powers_source(p, src, r->string, on)) {
+                    if (powers_source(p, src, r->string, !on)) keep = 1;
+                    continue;
+                }
                 if (!first) first = r->string;
+                if (++seen > 1) keep = 1;
                 keep |= !own_power_sends(p, src, r->string, on, 0) || condition_needs(seq, p, r->string, on);
             }
         }

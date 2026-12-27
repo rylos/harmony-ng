@@ -111,8 +111,9 @@ static int bti_resolve_hci(char *why, size_t why_len) {
             }
         }
     }
-    if (a->hci_implicit && bt_adapters_multi(&s_bti_cfg)) {
-        /* the Hub's own radio is on the UART; btusb may have numbered a USB adapter hci0 first */
+    if (a->hci_implicit) {
+        /* the Hub's own radio is on the UART; btusb may have numbered a USB adapter hci0 first,
+         * also with one adapter left in the file (btusb stays loaded until the next restart) */
         for (int dev = 0; dev <= 15; dev++) {
             int bus = -1;
             if (bt_instance_hci_info(dev, NULL, &bus) == 0 && bus == BT_I_HCI_UART) {
@@ -120,6 +121,8 @@ static int bti_resolve_hci(char *why, size_t why_len) {
                 return dev;
             }
         }
+    }
+    if (a->hci_implicit && bt_adapters_multi(&s_bti_cfg)) {
         /* none (yet: hciattach is slower than a USB adapter at boot): a controller no other
          * adapter claims, never another's, which it would hold for itself (HCI user channel) */
         for (int dev = 0; dev <= 15; dev++) {

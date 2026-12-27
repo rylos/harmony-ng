@@ -1299,12 +1299,15 @@ void render_frame(void) {
 
     if (!g_is_ota_updating && g_notice_until_ms > get_monotonic_ms() && g_notice_msg[0]) {
         bool is_confirm = (g_confirm_pending_rf_code != 0 || g_confirm_pending_btn_idx >= 0 || g_confirm_pending_idx >= 0);
-        char fitted_notice[256];
-        const char *notice = fb_fit_text_aa(fitted_notice,sizeof(fitted_notice),g_notice_msg,&g_font_main,FB_WIDTH-26);
-        int nw = fb_text_width_aa(notice, &g_font_main);
+        char notice[128], unused[128];
+        int fh = g_font_main.height > 0 ? g_font_main.height : 14;
+        /* one line: step down to a smaller face, as ui_label() does, before cutting with "..." */
+        int lines;
+        const font_aa_t *nf = label_fit(g_notice_msg, &g_font_main, FB_WIDTH - 26, fh, notice, unused, sizeof(notice), &lines);
+        if (!lines) fb_fit_text_aa(notice, sizeof(notice), g_notice_msg, nf, FB_WIDTH - 26);
+        int nw = fb_text_width_aa(notice, nf);
         int box_w = nw + 18;
         if (box_w > FB_WIDTH - 8) box_w = FB_WIDTH - 8;
-        int fh = g_font_main.height > 0 ? g_font_main.height : 14;
         int box_h = fh + 14;
         if (box_h < 28) box_h = 28;
         int box_x = (FB_WIDTH - box_w) / 2;
@@ -1313,7 +1316,7 @@ void render_frame(void) {
         uint16_t border = is_confirm ? RGB_YELLOW : RGB_TEAL;
         fb_fill_rect(box_x, box_y, box_w, box_h, bg);
         fb_fill_rect(box_x, box_y, 2, box_h, border);
-        fb_draw_text_aa(box_x + (box_w - nw) / 2, box_y + (box_h - fh) / 2, notice, RGB_WHITE, &g_font_main);
+        fb_draw_text_aa(box_x + (box_w - nw) / 2, box_y + (box_h - nf->height) / 2, notice, RGB_WHITE, nf);
     }
 
     uint16_t held_code = 0;

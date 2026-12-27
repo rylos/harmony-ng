@@ -362,35 +362,43 @@ system, data and cache on the stick, the flash read-only.
 Kernel module packages (Linux 6.18 system, [KERNEL_PACKAGES.md](KERNEL_PACKAGES.md)): drivers the
 root file system leaves out, which the Hub downloads from its update source when they are needed,
 checked against the signed release manifest. `usb-storage` (USB sticks, with `mke2fs`: data and
-cache on a USB stick) and `usb-wifi` (USB Wi-Fi 5 adapters, with their firmware). A package fits
-only the system build it came from: the update source or an official branch must hold the release
+cache on a USB stick), `usb-wifi` (USB Wi-Fi 5 adapters, with their firmware) and `usb-bluetooth`
+(a USB Bluetooth adapter next to the Hub's own radio, 6.10). A package fits only the system build it came from: the update source or an official branch must hold the release
 the Hub runs (else update first), and an update replaces the installed packages with its own.
 - **Response `200 OK`**:
   ```json
   {"ok": true, "build": "5d939b7ffad8d448",
    "packages": [{"name": "usb-storage", "installed": true, "needed": false, "used": false},
                 {"name": "usb-wifi", "installed": false, "needed": true, "used": true,
-                 "reason": "adapter", "driver": "rtw88_8822bu"}],
+                 "reason": "adapter", "driver": "rtw88_8822bu"},
+                {"name": "usb-bluetooth", "installed": false, "needed": false, "used": false}],
    "busy": false, "message": ""}
   ```
   - `build`: the system's kernel build; empty (and no `packages`) on a system whose root file
     system has every driver.
   - `needed`: the Hub uses the package and it is missing; `reason` `usb-data` (the data are on a
-    USB stick: the Hub restarts into rescue mode without it) or `adapter` (a USB Wi-Fi adapter
+    USB stick: the Hub restarts into rescue mode without it), `bt-adapter` (`bt_adapters.json`
+    names an adapter besides `default`, 6.10) or `adapter` (a USB Wi-Fi adapter
     was plugged in at boot, `driver` its driver: the built-in Wi-Fi stays until the package is
     installed and the Hub restarted).
-  - `used`: the Hub cannot do without it (the data are on a stick, the adapter switch is on): an
-    update always brings it, and `remove` is refused.
-  - `restart_needed` (only when `true`): `usb-wifi` was installed after the boot found the
-    adapter; a restart takes the adapter.
+  - `used`: the Hub uses it (the data are on a stick, the adapter switch is on, `bt_adapters.json`
+    names a USB Bluetooth adapter): `remove` is refused, and an update always brings it, except
+    `usb-bluetooth`, which never stops an update: when it cannot come, the Hub installs it after the
+    restart and the adapter works from the one after.
+  - `restart_needed` (only when `true`): a restart takes the adapter. `usb-wifi`: installed after
+    the boot found the adapter. `usb-bluetooth`: installed while `bt_adapters.json` names an
+    adapter this boot did not load `btusb` for (the package came after the boot, or the adapter was
+    added to the file later).
   - `busy`: an install or remove is running; `failed` (only when `true`) and `message` (the last
     output line) describe the last one. `update_required` (only when `true`): the install found only a
     newer system on the update source; the next software update (`POST /api/update-apply`)
     installs the package with that system.
   - The Hub installs packages by itself: `usb-wifi` when the adapter switch is turned on
     (`POST /api/ethernet-save` answers `package_install: true` then) and when the boot finds an
-    adapter without it; `usb-storage` with `POST /api/usb-storage` `scan` or `setup`. An update
-    brings every package that is `used`, or does not update the system; the other installed ones
+    adapter without it; `usb-bluetooth` when the boot finds `bt_adapters.json` naming an adapter
+    besides `default` without it; `usb-storage` with `POST /api/usb-storage` `scan` or `setup`.
+    An update brings every package that is `used`, or does not update the system, except
+    `usb-bluetooth` (installed after the restart when it cannot come); the other installed ones
     when there is room.
 
 #### `POST /api/kernel-packages`
@@ -3586,7 +3594,7 @@ line that is no TEXT, KEY or WAIT step"`; WebSocket `send_command` answers the s
   reply datagram on `HARMONY_HUB_SOCKET`, returning a `"reply"` object:
   - `200` with `"ok": true`, `"reply": {"id": "<req_id>", "ok": true}` (and optional `"reason"`);
   - `503` with `"ok": false`, `"error": "<reason>"`, `"reply": {"id": "<req_id>", "ok": false, "reason": "..."}` when the plugin refused the command;
-  - `202` with `"ok": true`, `"reply": {"id": "<req_id>", "pending": true}` when no reply arrived within the wait window (the command was already sent).
+  - `202` with `"ok": true`, `"reply": {"id": "<req_id>", "pending": true}` when no reply arrived within the wait window (the command was sent, or, for an on-demand plugin, may still wait in its queue).
   A `"live": true` press ignores `"wait"` and returns immediately with no `"reply"` object.
   A Home Assistant command (12.4) does not use `"wait"`: a single tap always waits for the
   integration's result, as 12.4 says.
@@ -4535,6 +4543,27 @@ once; each adapter's `hub_btstack` is started or stopped by the supervisor.
 A backup (9) holds the link keys of the `default` instance only: hosts paired with another
 adapter are paired again after a restore.
 
+**Starting the instances.** On a Hub, `init.sh` runs `default` as always (the CSR chip, attached
+over the UART) and starts `hub_btstack --instance <id>` for every other id
+`hub_btstack --list-instances` prints, each with its own restart backoff. A USB adapter that is
+not plugged in makes its instance exit (code 3); it is tried again at the backoff (up to 80 s).
+When `bt_adapters.json` changes every `hub_btstack` is restarted (each reads its roles at its
+start); `bt_disabled.conf` stops all of them. On the Linux 6.18 system, `rc.sh` keeps the USB port
+in host mode for the boot when the file names an adapter besides `default` (no USB device side
+then, as with a USB Wi-Fi adapter; reach the Hub over Wi-Fi or a USB hub; not while
+`bt_disabled.conf` is there: a restart after Bluetooth is turned on again brings the adapter) and
+loads `btusb` from
+the `usb-bluetooth` kernel package, which it installs in the background when it is missing (the
+adapter works from the next restart). The file alone decides, also with the adapter unplugged (it
+is found when it is plugged in later). The port does not go back to device mode, unlike with a USB
+Wi-Fi adapter that is not there: a Hub that has lost its Wi-Fi then offers no Wi-Fi setup over USB.
+The ways back are a USB Ethernet adapter (when Ethernet over USB is on) and, on a Hub without
+U-Boot-NG, a factory reset with the Pair button: it erases the file, and the port is in device mode
+again. CSR and Broadcom dongles work without a firmware file.
+The `default` adapter of a Hub is its CSR chip. On other Linux hardware, the platform's service
+manager runs one `hub_btstack --instance <id>` per id that `--list-instances` prints, and
+restarts them when the file changes.
+
 ---
 
 ## 7. RF Subsystem & Physical Remotes (`/api/rf/*`, touchscreen remotes, Companion, Smart Control)
@@ -4918,6 +4947,9 @@ Returns remote firmware chunk update progress.
   }
   ```
 
+#### `POST /api/rf/system-ota-start?slot={1..6}`
+Updates the Linux 6.18 system of a screen remote over RF: its kernel and root file system together (`bin/arm/remote_system.tar`, `build/build_remote_system.sh`). The remote must be on its cradle or a charger. The image comes from `/tmp/remote_system.tar` when it is staged there, else it is downloaded with its signed manifest as for `ota-start`; answers, progress and errors are those of `ota-start` and `GET /api/rf/ota-status` (`image`: `system`). A failed transfer goes on where it stopped at the next call. The remote restarts at the end and goes back to its previous kernel and root file system when it does not hear the Hub within 10 minutes. A remote with U-Boot-NG refuses a bundle without U-Boot-NG support.
+
 #### `POST /api/rf/ota-start?slot={1..6}`
 Starts background remote firmware update (touchscreen remotes only).
 - **Storage & Download Policy**:
@@ -5238,7 +5270,7 @@ by the remote's unit id (`remote_id`), so a slot change does not mix up two remo
                 "installed_at": 1766400000}],
  "on_remote": [{"id": "neon", "type": "theme", "version": "1.0.0", "active": true, "day": false, "night": false}],
  "app": {"id": "snake", "state": "running"},
- "space": {"data_free_kb": 31200, "data_keep_kb": 4096, "tmp_free_kb": 20500, "tmp_need_kb": 5120}}
+ "space": {"data_free_kb": 31200, "data_keep_kb": 4096, "tmp_free_kb": 20500, "tmp_need_kb": 10240}}
 ```
 `installed` is the Hub's record. `live=1` also asks the remote over the radio for its own list
 (`on_remote`, `null` when it does not answer within a few seconds), the app it runs (`app`) and its
@@ -5264,7 +5296,8 @@ library against the remote's), stages it in `/tmp`, and hub_rf sends it over the
   `409` the remote cannot take it (stock kernel, older firmware, another transfer), or a catalog
   install whose package id is not the entry's, or an added repository's entry under an official
   id (also while the official catalog cannot be read; docs/REMOTE_PLUGINS.md 4), `413` larger
-  than 1 MB, `503` hub_rf does not answer, `507` no RAM left on the Hub, or no room on the remote
+  than 4 MB (an upload: the Hub's HTTP server refuses a body over 2 MB first, about 1.5 MB of
+  package), `503` hub_rf does not answer, `507` no RAM left on the Hub, or no room on the remote
   (the Hub asks it first, as `live=1`; a remote that does not report its room checks it itself).
 
 #### GET `/api/remote-plugins/progress`
@@ -8427,7 +8460,7 @@ What `sent` and `acked` mean per transport, and when the event comes:
 | `ir` | `sent`: the frames went to the infrared driver. A `press` starts the held key (5.1), a `release` ends it after the frame on air | when the send returns |
 | `bt` | `hub_btstack`'s reply (6.9): `ACK` gives `acked` (the key's reports went to the controller on the host's open link; for a tap, its press). `NACK` `no_link` (the link is down and the key was not kept, or a kept key was dropped) gives `skipped` "host not connected", as for a key of the Bluetooth remote. `NACK` `no_host`, `link_closed`, `queue_full`, `refused` and `not_sent` give `failed`, with the text and reason word of 6.9's log line, for example "the host's link closed before it went out (link_closed)". `NACK` `timeout` and `too_many` give `sent`, with the text and reason word of 6.9's log line as `reason`: 6.9 says the key may still go out. A `release` answered `no_link` or `link_closed` gives `sent` with the text and reason word as `reason`: the host released the key itself when its link closed (6.9). No reply gives `sent` "no reply from hub_btstack". The keys the Bluetooth remote sends to a host inside `hub_btstack` (14.2) follow the same rules: `acked` when their reports went to the controller on the host's open link, `skipped` "host not connected" when the link is down. `sent` without waiting: a command that gets no request id (before `hub_btstack`'s first `HELLO`, or an older `hub_btstack`), and `Connect` and `Disconnect`, which go to its command socket | when the reply comes: at once on an open link, up to 5 s for reports that wait in a full queue (`timeout`), up to 12.5 s for a key kept for a sleeping host (it goes out 1.5 s after the link opens, else `no_link` 12.5 s after the command, 6.9). With no reply 13 s after the send (the 12.5 s plus a margin), or at once when `hub_btstack` stopped or restarted (a `HELLO` with another process id, or its process gone, 6.9): `sent` with "no reply from hub_btstack". Without a request id: when the send returns |
 | `ble` | `sent`: `hub_btstack` took the broadcast | when the send returns |
-| `plugin` | `sent`: the plugin's socket took the datagram. A plugin may answer with a reply datagram (capability `plugin_reply`, 5.1, `docs/PLUGINS.md`), but it need not, and the Hub cannot tell which plugins do, so the event does not wait for one. Except for a step with `"complete": "acked"` (4.6): its plugin's reply gives `acked`, or `failed` with the reply's reason; none within 5 s gives `sent` "no reply from the plugin". Any other step of an activity keeps its `sent`, and a refusal counts in `failedSteps` (4.6) | when the send returns; for such a step when the reply comes, at most 5 s later |
+| `plugin` | `sent`: the plugin's socket took the datagram; for an on-demand plugin (`docs/PLUGINS.md`), that the command is queued for it: a later drop (the plugin busy, it did not start) does not change the event or the request's `200`, it ends a waited reply with `"ok": false` and takes back the assumed state. A plugin may answer with a reply datagram (capability `plugin_reply`, 5.1, `docs/PLUGINS.md`), but it need not, and the Hub cannot tell which plugins do, so the event does not wait for one. Except for a step with `"complete": "acked"` (4.6): its plugin's reply gives `acked`, or `failed` with the reply's reason; none within 5 s gives `sent` "no reply from the plugin". Any other step of an activity keeps its `sent`, and a refusal counts in `failedSteps` (4.6) | when the send returns; for such a step when the reply comes, at most 5 s later |
 | `mqtt` | `sent`: the pulse went to the broker; `failed` "MQTT broker not connected" while it is down (the sender is still answered `ok`) | when the send returns |
 | `tcp` | `sent`: the payload was written | when the send worker is done: at most 2 s in the queue plus `netTimeoutMs` (3.9, at most 15 s) |
 | `http` | `acked` for a status from 200 to 299; `failed` "HTTP <status>" for any other, or the error (timed out, refused) | as `tcp` |
@@ -8480,7 +8513,8 @@ integration's error, "the device state says <value>" and "no Bluetooth link" (a 
 "The command has no code to send", "IR transmit failed", "Bluetooth key
 not handed to hub_btstack", the
 texts of a Bluetooth `NACK` with its reason word (`no_host`, `link_closed`, `queue_full`,
-`refused`, `not_sent`, 6.9), "plugin not running", "plugin busy", "MQTT broker not connected",
+`refused`, `not_sent`, 6.9), "plugin not running", "plugin busy", "the plugin cannot run on this Hub
+(update it)", "MQTT broker not connected",
 "HTTP <status>", "timed out".
 
 ### 14.4 Taps, presses, releases and held keys

@@ -5368,6 +5368,42 @@ paths:
                     error: 'This remote does not report the Linux 6.18 system: switch it over USB first (tools/install_remote_kernel6.py). A remote already on 6.18 needs one install over USB (remote/deploy_remote.py), then it can be updated over RF'
                     ok: false
 
+  /api/rf/system-ota-start:
+    post:
+      tags:
+        - RF & Remote
+      summary: Update a screen remote's Linux 6.18 system over RF
+      description: >-
+        Sends the remote's kernel and root file system together (bin/arm/remote_system.tar, from
+        build/build_remote_system.sh): /tmp/remote_system.tar when it is staged there, else downloaded
+        with the signed manifest as for /api/rf/ota-start. The remote must be on its cradle or a
+        charger. Answers and progress are those of /api/rf/ota-start and GET /api/rf/ota-status
+        (image: system). A failed transfer goes on where it stopped at the next call. The remote
+        restarts at the end and goes back to its previous system when it does not hear the Hub within
+        10 minutes.
+      parameters:
+        - name: slot
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [1, 2, 3, 4, 5, 6]
+            default: 1
+      responses:
+        '200':
+          description: System update started
+          content:
+            application/json:
+              example:
+                status: started
+                slot: 1
+                ok: true
+        '400':
+          description: Companion remotes do not support OTA
+        '409':
+          description: >-
+            Update or download already in progress, a config push is running, or the remote needs a
+            USB install first (statuses as for /api/rf/ota-start).
   /api/ui-remote-layout:
     get:
       tags:
@@ -5888,12 +5924,15 @@ paths:
       description: |
         Linux 6.18 system (docs/KERNEL_PACKAGES.md): drivers the root file system leaves out,
         downloaded from the update source and checked against the signed release manifest:
-        usb-storage (USB sticks, with mke2fs) and usb-wifi (USB Wi-Fi 5 adapters, with firmware).
+        usb-storage (USB sticks, with mke2fs), usb-wifi (USB Wi-Fi 5 adapters, with firmware) and
+        usb-bluetooth (a USB Bluetooth adapter next to the Hub's own radio, docs/API.md 6.10).
         build is the system's kernel build (empty, and no packages, when the root file system
         has every driver). needed: the Hub uses the package and it is missing, reason usb-data
-        (the data are on a USB stick) or adapter (a USB Wi-Fi adapter at boot, driver its driver);
-        used: the Hub cannot do without it (the data on a stick, the adapter switch on), so it
-        cannot be removed; restart_needed: installed after the boot found the adapter.
+        (the data are on a USB stick), adapter (a USB Wi-Fi adapter at boot, driver its driver) or
+        bt-adapter (bt_adapters.json names a USB Bluetooth adapter);
+        used: the Hub uses it (the data on a stick, the adapter switch on, a USB Bluetooth adapter
+        in bt_adapters.json), so it cannot be removed; restart_needed: installed after the boot
+        found the adapter.
         update_required: the last install found only a newer system on the update source, whose
         update installs the package.
         The Hub installs packages itself (adapter switch on, adapter at boot, USB storage scan or
@@ -5903,7 +5942,7 @@ paths:
           description: Packages and the last install or remove
           content:
             application/json:
-              example: {ok: true, build: 5d939b7ffad8d448, packages: [{name: usb-storage, installed: true, needed: false, used: false}, {name: usb-wifi, installed: true, needed: false, used: true, restart_needed: true}], busy: false, message: ""}
+              example: {ok: true, build: 5d939b7ffad8d448, packages: [{name: usb-storage, installed: true, needed: false, used: false}, {name: usb-wifi, installed: true, needed: false, used: true, restart_needed: true}, {name: usb-bluetooth, installed: false, needed: false, used: false}], busy: false, message: ""}
     post:
       tags:
         - System & Status
@@ -6671,7 +6710,7 @@ paths:
       tags:
         - Plugins
       summary: List installed plugins and plugin storage
-      description: 'Every plugin in /data/harmony/plugins with its manifest, state and size, plus the free space of /data. Admin role only. kind is "device", "remote" or "app-theme" (an app theme, docs/PLUGINS.md App themes). Data-only remote input, output and app theme plugins report running without a pid. pid (of the process hub_daemon started) is present only while an executable plugin runs. stopped is true after a stop request (the watchdog does not restart it). storage.reserve_bytes is the space an install keeps free, storage.reuse_unchanged tells that identical files can be shared with the installed version, and storage.update_window_bytes (optional) is present only when an update can check the space in batches (JFFS2). docs/PLUGINS.md.'
+      description: 'Every plugin in /data/harmony/plugins with its manifest, state and size, plus the free space of /data. Admin role only. kind is "device", "remote" or "app-theme" (an app theme, docs/PLUGINS.md App themes). Data-only remote input, output and app theme plugins report running without a pid. pid (of the process hub_daemon started) is present only while an executable plugin runs. stopped is true after a stop request (the watchdog does not restart it). on_demand is true for a plugin the Hub starts only for a command or a pairing: running false is its normal state (docs/PLUGINS.md, On-Demand Lifecycle). storage.reserve_bytes is the space an install keeps free, storage.reuse_unchanged tells that identical files can be shared with the installed version, and storage.update_window_bytes (optional) is present only when an update can check the space in batches (JFFS2). docs/PLUGINS.md.'
       responses:
         '200':
           description: Installed plugins
@@ -6686,6 +6725,7 @@ paths:
                     description: Roku External Control Protocol driver
                     enabled: true
                     running: true
+                    on_demand: false
                     stopped: false
                     restarts: 0
                     pid: 1234
@@ -6908,7 +6948,7 @@ paths:
         - Remote Plugins
       summary: Install a theme or an app on a remote
       description: |
-        Admin only; an app also needs authentication on. Give `archive_base64` (a .tar.gz of at most 1 MB) with `sha256` or `dev: true`, or `catalog_id` (checked against the signed catalog). The Hub checks the package as the remote will, stages it and hub_rf sends it over the radio; follow it with GET /api/remote-plugins/progress. An app that asks for permissions is refused with 409 `needs_acceptance` until `accept_permissions` is true.
+        Admin only; an app also needs authentication on. Give `archive_base64` (a .tar.gz; the request body takes 2 MB at most, about 1.5 MB of package) with `sha256` or `dev: true`, or `catalog_id` (checked against the signed catalog). The Hub checks the package as the remote will, stages it and hub_rf sends it over the radio; follow it with GET /api/remote-plugins/progress. An app that asks for permissions is refused with 409 `needs_acceptance` until `accept_permissions` is true.
       requestBody:
         required: true
         content:
@@ -6942,7 +6982,7 @@ paths:
         '409':
           description: The remote takes no such plugin, another transfer runs, or the permissions need acceptance (status needs_acceptance, permissions, sensitive)
         '413':
-          description: Larger than 1 MB
+          description: Larger than 4 MB (an upload whose body is over 2 MB is refused before)
         '503':
           description: hub_rf does not answer
   /api/remote-plugins/progress:
@@ -7187,7 +7227,8 @@ paths:
         Starts the plugin daemon if needed, sends the pairing step to it and waits for its answer: 15 s at most
         for a start or PIN step (whatever `pairing.timeout_s` says), 1 s for a listen or confirm pairing (which
         then runs for `timeout_s`). A plugin that cannot take the step (not running, no socket) answers `ok: false`
-        with `stage: error` after about 3 s.
+        with `stage: error` after about 3 s. An on-demand plugin busy with a command takes the step after it,
+        up to 10 s later (an earlier pairing of it is ended instead); 18 s in all at most.
         `action` `start` (default) asks the device to show a code; `pin` (or `finish_pair`) sends the code the user read from the device;
         `status` returns the plugin's current status and sends nothing.
         A plugin whose manifest has `pairing.type: listen` hears its device itself: no `host` is needed, `start` answers

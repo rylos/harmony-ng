@@ -173,7 +173,7 @@ static uint32_t s_gap_cod = 0xffffffff;
 static void gap_identity(const char *name, uint32_t cod) {
     if (strcmp(name, s_gap_name) != 0) {
         snprintf(s_gap_name, sizeof(s_gap_name), "%s", name);
-        gap_set_local_name(name);
+        gap_set_local_name(s_gap_name);
     }
     if (cod != s_gap_cod) {
         s_gap_cod = cod;
