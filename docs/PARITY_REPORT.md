@@ -318,7 +318,7 @@ the names of its tests. Depth in bold is over three.
 | 16.18 | proven | #507 | `src/features/update/hub-update.test.ts` › asks before installing, then follows…; e2e `hub-system.spec.ts` › installs, blocks the app… | `/api/update-apply` | 1 | End to end. |
 | 16.19 | proven | #507 | `UpdateSection.test.ts` › points a version that needs the release bundle to its release page… | `/api/update-status` | 1 | Notice, no Install. |
 | 16.20 | open | – | – | – | – | Holds: no icon cache; wrapped app. |
-| 16.21 | proven | #546 | `UsbStorageSection.test.ts` › scans for sticks…; › erases a stick only after a destructive confirmation… | `/api/usb-storage` | 2 | Scan, set-up, disable. |
+| 16.21 | ~~proven~~ removed | #546 | ~~`UsbStorageSection.test.ts`~~: the section is gone (UI_INVENTORY 16.21) | `/api/usb-storage` (GET only) | – | Stick storage is a U-Boot-NG stick system now. |
 | 16.22 | proven | #515 | `IntegrationsScreen.svelte.test.ts` › asks the Hub to publish its entities again only while the broker is connected | `/api/system-action` | 2 | POST, disabled when down. |
 | 16.23 | proven | #507 | `HubScreen.test.ts` › restarts the Hub after a confirmation | `/api/system-action` | 2 | Confirm, POST. |
 | 16.24 | proven | #507 | `SystemScreen.test.ts` › reverts after the warning and the typed word | `/api/system-action` | 2 | Two steps, RESET. |

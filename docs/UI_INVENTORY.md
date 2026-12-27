@@ -495,7 +495,7 @@ Legacy: `#view-system`, `app/app_settings_system.js`, `app/app_hubs_network.js`,
 | 16.18 | Install update, follow it, reconnect after the restart | `installSoftwareUpdate`, `watchHubUpdate` | ❌ | 7.6 Updates | ☑ #507; started on Settings, Updates, alone or as the first step of Update all, which reloads the app after the restart and carries on with the remotes and the plugins (#922) |
 | 16.19 | Release-bundle-only notice with link | `showBundleNotice` | ❌ | 7.6 Updates | ☑ #507; on the Hub's line of Settings, Updates (#922) |
 | 16.20 | 📱 Icon pack: cache state, sync from Hub (native HTTP for Android LAN archives and individual icons), download OTA, clear | `#cardIconCache`, `icon-cache.js` | 🟡 `icons/cache.js`, no card | ? 7.6 App | ☐ waits for the wrapped app and for icons drawn from the cache (the app draws Phosphor icons). No update source publishes the archive (docs/API.md 2.1): the legacy download button only ever gets a 404 |
-| 16.21 | USB storage for icons: state, set up, scan, disable | `refreshUsbStorage` | ✅ | ? 7.6 System | ☑ #546 |
+| 16.21 | ~~USB storage for icons: state, set up, scan, disable~~ Removed: stick storage is a system on the stick that U-Boot-NG boots (USB boot, docs/USB_BOOT.md); a Hub set up the old way is converted at its next boot. The new app's section went with it | `refreshUsbStorage` | ✅ | ? 7.6 System | ☑ #546 |
 | 16.22 | Trigger Home Assistant rediscovery | `rediscoverMqtt` | ❌ | 7.6 Integrations | ☑ #515 |
 | 16.23 | Reboot Hub | `rebootHub` | ✅ | 7.6 Hub | ☑ #507 |
 | 16.24 | Revert to stock: two steps, type `RESET`, progress; hidden on a Hub running Linux 5 or later, an error answer shown (#396) | `#factoryResetModal`, `setupFactoryResetModal` | ❌ | ? 7.6 System | ☑ #507 |

@@ -290,6 +290,14 @@ class _StreamCut(Exception):
         self.message, self.said = message, said
 
 
+# An old data-on-stick Hub (usb_storage.sh) with U-Boot-NG: rc.sh makes the stick a U-Boot-NG
+# system after a healthy boot and restarts the Hub (update.sh stick-convert). Held off while this
+# tool and its deploy work (the mark goes with the restart); Hub.convert_stick runs it at the end.
+HOLD_STICK_CONVERT = "/tmp/harmony_hold_stick_convert"
+OLD_STICK_CMD = ("[ -s /cache/kernel6/usb-storage ] && grep -q '\"u-boot-ng\"' /proc/mtd && "
+                 "! grep -q 'harmony.usb=' /proc/cmdline && grep -q ' /usb ' /proc/mounts && echo old; true")
+
+
 class Hub:
     name = "Hub"   # in messages (tools/install_remote_kernel6.py: "remote")
     # how long a login or a copy that fails on the link is tried again (s, tools/ssh_session.py
@@ -1089,6 +1097,23 @@ class Installer:
                     return hit
         return None
 
+    def convert_stick(self) -> None:
+        """The last step: an old data-on-stick Hub with U-Boot-NG made a stick system and restarted
+        onto it (update.sh stick-convert, which rc.sh held off while this tool worked)."""
+        if self.hub.run(OLD_STICK_CMD, check=False).strip() != "old":
+            self.hub.run(f"rm -f {HOLD_STICK_CONVERT}", check=False)
+            return
+        print("=== Making the USB stick a U-Boot-NG system (docs/USB_BOOT.md) ===")
+        out = self.hub.run("sh /usr/lib/kernel6/update.sh stick-convert 2>&1; echo rc=$?", check=False, timeout=1800)
+        text, _, rc = out.rstrip().rpartition("rc=")
+        print(text.rstrip())
+        if rc.strip() != "0":
+            print("  the data stay on the stick as before; the next boot tries again")
+            self.hub.run(f"rm -f {HOLD_STICK_CONVERT}", check=False)
+            return
+        print("=== Restarting onto the stick system ===")
+        self.hub.run("(/data/harmony/safe_reboot.sh >/dev/null 2>&1 &); true", check=False)
+
     def wait_back(self) -> None:
         print("=== Waiting for the Hub (the first boot writes the root file system: a few minutes) ===")
         with progress.waiting(20 + 600):   # the pause, then the tries: the first boot's limit
@@ -1113,6 +1138,7 @@ class Installer:
                 mtd = self.hub.run("cat /proc/mtd")
                 if detect_mode(rel, mtd) == CURRENT and self.hub.run("grep -c '^overlay / overlay' /proc/mounts; true").strip() == "1":
                     print(f"  back: {rel}, one data partition, root file system boot")
+                    self.hub.run(f"touch {HOLD_STICK_CONVERT}", check=False)
                     return
                 raise SystemExit(f"Error: the Hub is back but not as expected ({rel}; root file system boot: no). "
                                  "Over SSH: cat /tmp/rc.log, ls /cache/kernel6")
@@ -1136,6 +1162,7 @@ class Installer:
                         )
                     print(f"  back: {rel}, one data partition, root file system boot (Hub moved to {new_ip})")
                     print(f"HUB_RELOCATED_IP={new_ip}")
+                    self.hub.run(f"touch {HOLD_STICK_CONVERT}", check=False)
                     return
             time.sleep(10)
         raise SystemExit("Error: the Hub did not come back within 10 minutes. Check the light; the serial "
@@ -1422,6 +1449,7 @@ def main() -> None:
     deploy = find_deploy_tool()
     if a.no_deploy or not deploy:
         flag = " --start-fresh" if a.start_fresh else ""
+        inst.convert_stick()
         if a.no_deploy and a.start_fresh:
             print(f"Done. Run build/deploy_hub.py{flag} to install Harmony-NG without the stock setup.")
         elif a.no_deploy:
@@ -1435,7 +1463,10 @@ def main() -> None:
     cmd = [sys.executable, str(deploy), inst.hub.host, "--skip-kernel-check"] + (["--key", inst.hub.key] if inst.hub.key else [])
     if a.start_fresh:
         cmd.append("--start-fresh")
-    sys.exit(subprocess.call(cmd))
+    rc = subprocess.call(cmd)
+    if rc == 0:
+        inst.convert_stick()
+    sys.exit(rc)
 
 
 if __name__ == "__main__":

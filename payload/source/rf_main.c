@@ -648,17 +648,7 @@ int main(int argc, char **argv) {
     }
     printf("[+] Opened %s (fd=%d)\n", rf_spi_dev(), g_rf_fd);
 
-    FILE *vf = fopen("/data/harmony/config_version", "r");
-    if (vf) {
-        int v = 1;
-        if (fscanf(vf, "%d", &v) == 1 && v > 0) g_config_version = (uint8_t)v;
-        fclose(vf);
-    } else {
-        g_config_version = 1;
-        if (atomic_file_write_str("/data/harmony/config_version", "1\n") != 0) {
-            fprintf(stderr, "[-] Could not save /data/harmony/config_version\n");
-        }
-    }
+    rf_config_version_load();
     printf("[+] Hub RF config version: %d\n", g_config_version);
 
     /* Files of builds before the elite -> remote rename: per-slot version and config, and an

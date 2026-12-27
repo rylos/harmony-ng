@@ -255,6 +255,8 @@ python3 "$SCRIPT_DIR/test_update_kernel6.py"
 python3 "$SCRIPT_DIR/test_usb_boot.py"
 # usb_root.sh's factory reset of a stick system, again after a cut at each step
 python3 "$SCRIPT_DIR/test_usb_root_reset.py"
+# update.sh stick-convert: the old data-on-stick mode made a U-Boot-NG stick system
+python3 "$SCRIPT_DIR/test_stick_convert.py"
 # tools/install_usb_boot.py against a fake Hub: install, --update, --replace, names, bundle layout
 python3 "$SCRIPT_DIR/test_install_usb_boot.py"
 python3 "$SCRIPT_DIR/test_update_platform_guard.py"

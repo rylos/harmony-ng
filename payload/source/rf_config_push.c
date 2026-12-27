@@ -633,6 +633,7 @@ static void *config_push_once(void *arg) {
         char icon_name[64];
         uint16_t icon_id;
         uint8_t icon_type;
+        bool music;
         char dev_ids[RF_MAX_DEVICES][8];  /* deviceIds, matched to the device list in section 3a */
         int dev_id_count;
     } acts[RF_MAX_ACTIVITIES];
@@ -674,6 +675,7 @@ static void *config_push_once(void *arg) {
                                     rf_label_copy(acts[act_count].name, sizeof(acts[0].name), j_name->valuestring);
                                     acts[act_count].name[sizeof(acts[0].name) - 1] = '\0';
                                     acts[act_count].icon_type = rf_activity_icon_type(icon_str, j_name->valuestring, type_str);
+                                    acts[act_count].music = rf_activity_is_music(icon_str, j_name->valuestring, type_str);
 
                                     uint16_t icon_id = 0;
                                     char custom_name[64] = {0};
@@ -1102,7 +1104,7 @@ static void *config_push_once(void *arg) {
             }
             free(entries);
 
-            /* 4b. Per-activity UI flags (numpadDisabled, startPage, favoritesEnabled, favoritesIconOnly) &
+            /* 4b. Per-activity UI flags (numpadDisabled, startPage, favoritesEnabled, favoritesIconOnly, music) &
              * per-key confirm rules */
             if (act_ui_opts || btn_layout) {
                 pthread_mutex_lock(&g_map_lock);
@@ -1114,13 +1116,13 @@ static void *config_push_once(void *arg) {
                 ctxs[nctx++] = "-1";
                 for (int a = 0; a < act_count && nctx < 1 + RF_MAX_ACTIVITIES; a++) ctxs[nctx++] = acts[a].id;
 
-                if (act_ui_opts && map_acts && cJSON_IsObject(map_acts)) {
+                if (act_ui_opts) {
                     for (int ci = 0; ci < nctx; ci++) {
+                        /* a slot without a map, or an activity it does not list, still has its kind */
                         cJSON *aobj = cJSON_GetObjectItemCaseSensitive(map_acts, ctxs[ci]);
                         /* the no-activity context: "-1", else the "default" entry the key lookup also takes */
                         if (ci == 0 && !aobj) aobj = cJSON_GetObjectItemCaseSensitive(map_acts, "default");
-                        if (!aobj || !cJSON_IsObject(aobj)) continue;
-                        uint8_t aflags = 0;
+                        uint8_t aflags = ci > 0 && acts[ci - 1].music ? RF_ACT_FLAG_MUSIC : 0;
                         cJSON *jnd = cJSON_GetObjectItemCaseSensitive(aobj, "numpadDisabled");
                         cJSON *jfe = cJSON_GetObjectItemCaseSensitive(aobj, "favoritesEnabled");
                         cJSON *jfi = cJSON_GetObjectItemCaseSensitive(aobj, "favoritesIconOnly");

@@ -3585,6 +3585,57 @@ do_kpkg_install() {
   kpkg_end 0
 }
 
+# stick-convert: the old data-on-stick mode (build/kernel6/usb_storage.sh: the flash system's data
+# and cache on a USB stick, set up before Harmony-NG kept stick storage to U-Boot-NG) made a system
+# on that stick that U-Boot-NG boots (docs/USB_BOOT.md). The USB kernel and root file system of the
+# release this Hub runs (kpkg_find build) go to the stick, checked against its signed manifest;
+# usb_boot.sh convert names the system "main" and makes it the default. The data move into the
+# system at its first boot (usb_root.sh). The flash flag stays until the stick system has started:
+# a flash boot that finds the data moved ends the old mode then (usb_storage.sh boot), and one
+# whose stick did not start goes on in the old mode (rc.sh says so). rc.sh runs this after a healthy boot,
+# then restarts the Hub. Exit 1: nothing changed, the old mode stays.
+do_stick_convert() {
+  if [ ! -s /cache/kernel6/usb-storage ] || ! grep -q ' /usb ' /proc/mounts || grep -q 'harmony\.usb=' /proc/cmdline; then
+    echo "[-] The Hub's data are not on a USB stick of the old kind: nothing to convert."
+    return 1
+  fi
+  if ! grep -q '"u-boot-ng"' /proc/mtd; then
+    echo "[-] Data on a USB stick need U-Boot-NG now: install it from a PC (python tools/install_kernel6.py --uboot-ng <hub>); the next boot moves the data to a stick system."
+    return 1
+  fi
+  kpkg_lock 0 || return 1
+  TMPDIR=/usb/.hng-convert
+  rm -rf "$TMPDIR"
+  mkdir -p "$TMPDIR" || { kpkg_end 1; return 1; }
+  echo "[*] Looking for the release of this system (kernel build $KPKG_BUILD)..."
+  if ! kpkg_find build; then
+    echo "[-] No update source holds the release of the system this Hub runs (kernel build $KPKG_BUILD): the USB kernel cannot be fetched. Update the Hub; the next boot tries again."
+    rm -rf "$TMPDIR"
+    kpkg_end 1
+    return 1
+  fi
+  for _f in harmony-hub-usb.uImage harmony-hub-rootfs.sqfs; do
+    if ! grep -q "\"kernel6/$_f\"" "$TMPDIR/manifest.json" 2>/dev/null ||
+       ! download_retry "${REPO}/kernel6/${_f}?_=${TIMESTAMP}" "$TMPDIR/$_f" 35 3 signed ||
+       ! verify_files "kernel6/$_f=$TMPDIR/$_f"; then
+      echo "[-] kernel6/$_f of this release could not be fetched or checked. Nothing was changed."
+      rm -rf "$TMPDIR"
+      kpkg_end 1
+      return 1
+    fi
+  done
+  if ! sh /usr/lib/kernel6/usb_boot.sh convert main "$TMPDIR/harmony-hub-usb.uImage" "$TMPDIR/harmony-hub-rootfs.sqfs"; then
+    echo "[-] The stick could not be made a system. Nothing was changed."
+    rm -rf "$TMPDIR"
+    kpkg_end 1
+    return 1
+  fi
+  rm -rf "$TMPDIR"
+  sync
+  echo "[+] The data on the USB stick are a system that U-Boot-NG boots from the next start (main)."
+  kpkg_end 0
+}
+
 do_kpkg_remove() {
   _n="$1"
   if ! kpkg_name_ok "$_n"; then
@@ -3597,7 +3648,7 @@ do_kpkg_remove() {
     return 0
   fi
   if [ "$_n" = usb-storage ] && kpkg_stick; then
-    echo "[-] The Hub's data are on a USB stick, which it reaches only with the $_n package: move them back to the flash first."
+    echo "[-] The Hub's data are on a USB stick of the old kind, which it reaches only with the $_n package until they move to a stick system (the next healthy boot with U-Boot-NG)."
     return 1
   fi
   if [ "$_n" = usb-wifi ] && kpkg_adapter_on; then
@@ -3719,6 +3770,9 @@ case "$CMD" in
     ;;
   kpkg-status)
     do_kpkg_status
+    ;;
+  stick-convert)
+    do_stick_convert
     ;;
   status)
     if [ -f /data/harmony/update_state.conf ]; then

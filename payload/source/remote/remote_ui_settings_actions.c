@@ -156,6 +156,18 @@ void execute_settings_action(int idx) {
                 g_row_size = (g_row_size + 1) % ROW_SIZE_COUNT;
                 save_settings_conf();
                 break;
+            case 6:
+                pthread_mutex_lock(&g_render_mutex);
+                g_activity_pages = !g_activity_pages;
+                if (g_has_hub_config) build_activity_list();
+                g_selected_activity = 0;
+                pthread_mutex_unlock(&g_render_mutex);
+                save_settings_conf();
+                break;
+            case 7:
+                app_page_toggle();
+                save_settings_conf();
+                break;
             default: break;
         }
         return;
@@ -440,6 +452,7 @@ void execute_settings_action(int idx) {
             settings_go_back();
         } else if (idx == 1) {
             if (g_factory_reset_stage == 0) {
+                ui_press_drop_tap();
                 g_factory_reset_stage = 1;
                 g_selected_sub_item = 0;
             } else {

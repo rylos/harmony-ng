@@ -486,7 +486,9 @@ go_back() {
     rm -f /data/harmony/installed_build
   fi
   # the remotes take any other number than theirs for a new configuration: one that none has yet
+  # (hub_rf writes its RF_PUSH_REVISION behind it: without that one a later update raises it again)
   _n=$(cat /data/harmony/config_version 2>/dev/null)
+  _n=${_n%% *}
   case "$_n" in
     ''|*[!0-9]*) ;;
     *) echo $((_n % 255 + 1)) > /data/harmony/config_version.new &&

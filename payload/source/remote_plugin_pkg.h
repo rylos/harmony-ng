@@ -58,6 +58,7 @@ typedef struct {
     char libc[16];
     unsigned memory_kb;
     unsigned entries;                      /* RPKG_ENTRY_* */
+    int page;                              /* "page": true: can be one of the remote's main pages */
     unsigned keys;                         /* RPKG_KEY_* */
     int draw;                              /* RPKG_DRAW_* */
     int permission_count;

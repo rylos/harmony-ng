@@ -654,6 +654,16 @@ class UpdateTrial(unittest.TestCase):
         self.assertTrue((self.data / "ethernet.conf.prev").exists())
         self.assertEqual([i.name for i in images if i.exists()], [], "the old hub_rf would send them")
 
+    def test_the_config_version_with_its_push_revision(self):
+        """hub_rf writes "<version> <revision>": the version goes up, and without a revision a later
+        update to the new hub_rf pushes again"""
+        self.u.write(self.data / "config_version", "7\n")
+        self.at_the_fourth_start()
+        self.u.write(self.data / "config_version", "8 1\n")
+        self.assertEqual(self.boot_trial(), 0)
+        self.assert_old_is_back()
+        self.assertEqual((self.data / "config_version").read_text(), "9\n")
+
     # --- a going back that does not finish ---
 
     def test_no_room_to_go_back(self):

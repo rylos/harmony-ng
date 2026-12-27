@@ -2211,5 +2211,38 @@ class RelocatedHubWait(unittest.TestCase):
                     inst.wait_back()
 
 
+class ConvertStick(unittest.TestCase):
+    """The last step: an old data-on-stick Hub with U-Boot-NG is made a stick system and restarted
+    (rc.sh held it off while the tool worked); any other Hub only loses the hold mark"""
+
+    def run_it(self, old: bool, rc: str = "0") -> list[str]:
+        class Hub(FakeHub):
+            def run(self, remote, check=True, timeout=600):
+                self.cmds.append(remote)
+                if remote == ik.OLD_STICK_CMD:
+                    return "old\n" if old else ""
+                if "stick-convert" in remote:
+                    return f"made\nrc={rc}\n"
+                return ""
+        hub = Hub()
+        inst = ik.Installer(hub, pathlib.Path("files"), pathlib.Path("scripts"), None, pathlib.Path("bk"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            inst.convert_stick()
+        return hub.cmds
+
+    def test_old_stick_is_converted_and_restarted(self):
+        cmds = self.run_it(True)
+        self.assertIn("stick-convert", cmds[1])
+        self.assertIn("safe_reboot.sh", cmds[2])
+
+    def test_failed_convert_does_not_restart(self):
+        cmds = self.run_it(True, rc="1")
+        self.assertFalse(any("safe_reboot" in c for c in cmds))
+        self.assertEqual(cmds[-1], f"rm -f {ik.HOLD_STICK_CONVERT}")
+
+    def test_other_hub_only_loses_the_mark(self):
+        self.assertEqual(self.run_it(False), [ik.OLD_STICK_CMD, f"rm -f {ik.HOLD_STICK_CONVERT}"])
+
+
 if __name__ == "__main__":
     unittest.main()

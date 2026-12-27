@@ -108,6 +108,14 @@ cp "$REPO_ROOT/tests/fixtures/tile_icon.png" "$VIS_DIR/data/assets/custom/32769.
 HARMONY_MOCK_DIR="$VIS_DIR" LD_PRELOAD="$BUILD_DIR/libmock_hardware.so" "$BUILD_DIR/test_remote_visual_improvements"
 rm -rf "$VIS_DIR"
 
+# Activity Pages: the activity list as a Watch and a Music page, by touch, keys and config push
+build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -I"$REPO_ROOT/payload/source/remote" -o "$BUILD_DIR/test_remote_activity_pages" \
+    "$SCRIPT_DIR/test_remote_activity_pages.c" "${REMOTE_TEST_SRCS[@]}" -Wl,--wrap=fb_can_animate,--wrap=fb_present,--wrap=remote_plugin_app_foreground -lpthread -lm
+PAGES_DIR="$(mktemp -d /tmp/hng_activity_pages.XXXXXX)"
+mkdir -p "$PAGES_DIR/data"
+HARMONY_MOCK_DIR="$PAGES_DIR" LD_PRELOAD="$BUILD_DIR/libmock_hardware.so" "$BUILD_DIR/test_remote_activity_pages"
+rm -rf "$PAGES_DIR"
+
 # remote_ui's log in RAM: no line per sync query by default, rotation past the limit
 build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -I"$REPO_ROOT/payload/source/remote" -o "$BUILD_DIR/test_remote_log" \
     "$SCRIPT_DIR/test_remote_log.c" "${REMOTE_TEST_SRCS[@]}" -lpthread -lm

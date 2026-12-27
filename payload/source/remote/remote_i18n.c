@@ -648,6 +648,12 @@ static const char * const g_remote_strings[STR_COUNT][REMOTE_LANG_COUNT] = {
     { "Muted", "Stumm", "Muet", "Gedempt", "Silencio", "Muto", "מושתק" },
     /* STR_HA_ROOM: before the temperature of a thermostat's room, "Room 21.5°"; short */
     { "Room", "Raum", "Piece", "Kamer", "Ambiente", "Ambiente", "חדר" },
+    /* STR_ACTIVITY_PAGES */
+    { "Activity pages", "Getrennte Seiten", "Pages separees", "Aparte pagina's", "Paginas aparte", "Pagine separate", "דפי פעילויות" },
+    /* STR_PAGE_WATCH */
+    { "Watch", "Ansehen", "Regarder", "Kijken", "Ver", "Guarda", "צפייה" },
+    /* STR_PAGE_MUSIC */
+    { "Music", "Musik", "Musique", "Muziek", "Musica", "Musica", "מוזיקה" },
 
     /* STR_NOTICE_ALREADY_ACTIVE */
     { "Activity already active", "Aktivitaet bereits aktiv", "Activite deja active", "Activiteit al actief", "Actividad ya activa", "Attivita gia attiva", "הפעילות כבר פועלת" },
@@ -691,6 +697,8 @@ static const char * const g_remote_strings[STR_COUNT][REMOTE_LANG_COUNT] = {
     { "Activity switched", "Aktivitaet gewechselt", "Activite changee", "Activiteit gewisseld", "Actividad cambiada", "Attivita cambiata", "הפעילות הוחלפה" },
     /* STR_PAIR_REMOTE_RF */
     { "Remote RF", "Fernbed. RF", "RF telecom.", "Afstandsb. RF", "RF mando", "RF telecom.", "אלחוט השלט" },
+    /* STR_APP_PAGE: the app of that name as a main page; %s its name */
+    { "%s page", "%s-Seite", "Page %s", "%s-pagina", "Pagina %s", "Pagina %s", "דף %s" },
 };
 
 /* Match the effective language: an English fallback must use English geometry too. */
