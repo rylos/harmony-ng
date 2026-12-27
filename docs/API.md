@@ -159,9 +159,9 @@ use it to decide whether an install or update fits.
     `title`, `artist`, `album`, `elapsed`, `elapsedAt` and `duration` on `device_state` entries, 13.4 and 13.5),
     `ha_light_color` (a light's white temperature and colour: `stateField` `color_temp` and `hue` with
     `range`, 12.2, and the fields `color_temp` and `hue` on `device_state` entries, 13.4 and 13.5),
-    `device_state_audio` (`volumeText`, `soundMode` and `signal` on `device_state` entries, 13.4 and 13.5),
     `ha_climate` (thermostats: `stateField` `mode` and `fan_mode`, a target's `range`, `step` and `unit`,
     12.2, and the fields `mode`, `fan_mode` and `temperature` on `device_state` entries, 13.4 and 13.5),
+    `device_state_audio` (`volumeText`, `soundMode` and `signal` on `device_state` entries, 13.4 and 13.5),
     `ha_value_by` (a binding or a send may change a slider by a step: `by` instead of `value`, 12.4, for
     the sliders a catalog marks with `by`, 12.2), `backup_secrets` (exports leave the
     passwords and keys out unless `?secrets=1` asks for them, and an import keeps the Hub's, 9.1 and 9.2),
@@ -8348,7 +8348,7 @@ because it did not change, and null means not known.
  "devices": [{"device": "3", "source": "ha", "available": true, "power": "off", "input": null,
               "volume": null, "muted": null, "playing": null, "app": null, "level": null,
               "color_temp": null, "hue": null, "mode": null, "fan_mode": null, "temperature": null, "title": null, "artist": null, "album": null, "elapsed": null, "elapsedAt": null, "duration": null,
-             "volumeText": null, "soundMode": null, "signal": null,
+              "volumeText": null, "soundMode": null, "signal": null,
               "since": 1764770004, "age": 0}]}
 ```
 
@@ -8385,10 +8385,10 @@ Optional media metadata fields (capability `device_state_media`) extended 1.2, 1
 `docs/PLUGINS.md` and `docs/openapi.yaml` with `title`, `artist`, `album`, `elapsed`, `elapsedAt` (output only)
 and `duration` on `device_state` entries. A light's white and colour (capability `ha_light_color`)
 extended 1.2, 10.14, 12.2, 12.3, 13.4, 13.5 and `docs/openapi.yaml`; thermostats (capability `ha_climate`)
-extended the same and 12.6. The command states (capability
-`device_state_commands`) extended 1.2, 10.14, 13.4, 13.5, `docs/PLUGINS.md` and `docs/openapi.yaml` with `commands`.
+extended the same and 12.6.
 The sound fields (capability `device_state_audio`) extended 1.2, 10.14, 13.4, 13.5, `docs/PLUGINS.md` and
-`docs/openapi.yaml` with `volumeText`, `soundMode` and `signal`.
+`docs/openapi.yaml` with `volumeText`, `soundMode` and `signal`. The command states (capability
+`device_state_commands`) extended 1.2, 10.14, 13.4, 13.5, `docs/PLUGINS.md` and `docs/openapi.yaml` with `commands`.
 
 ## 14. Device commands (roadmap 3.7)
 

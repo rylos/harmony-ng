@@ -360,8 +360,8 @@ static void handle_rf_frame_body(const rf_frame_t *f) {
 
             rf_send_hub_activity_query_reply(f->seq, slot);
             rf_sleep_remote_heard(slot, 0);
-            rf_cmdstate_remote_heard(slot, 0);
             rf_receiver_remote_heard(slot, 0);
+            rf_cmdstate_remote_heard(slot, 0);
             rf_ha_heard(slot & 0x0F); /* awake: the Home Assistant states it missed */
 
             if (req_type == 0x02) {
@@ -461,9 +461,9 @@ static void handle_rf_frame_body(const rf_frame_t *f) {
             printf("[*] VERSION_REPORT: Slot %d -> SW v%s, Config v%d, caps 0x%06X, caps9 0x%02X, libc %u\n", slot,
                    g_remote_versions[idx].sw_version, cfg_ver, (unsigned)caps, caps9, g_remote_versions[idx].libc);
             if (!is_ota_busy()) rf_sleep_remote_heard(slot, 1);
+            rf_receiver_remote_heard(slot, 1);
             /* also while another remote is updated: it draws nothing now, and the hold sends after that */
             rf_cmdstate_remote_heard(slot, 1);
-            rf_receiver_remote_heard(slot, 1);
             if (caps_changed && cfg_ver == g_config_version) {
                 printf("[*] Slot %d capabilities changed: new config version for a push\n", slot);
                 rf_config_version_bump();
@@ -512,6 +512,7 @@ static void handle_rf_frame_body(const rf_frame_t *f) {
             if (get_monotonic_ms() - g_remote_versions[slot - 1].last_report_ms > 5000) {
                 rf_ha_states_lost(slot); /* it was: remote_ui may have started */
                 rf_ha_heard(slot);
+                rf_receiver_remote_heard(slot, 1);
                 rf_cmdstate_remote_heard(slot, 1);
             }
             rf_frame_t ack;

@@ -43,13 +43,23 @@ static rf_frame_t s_sent[64];
 static int s_n;
 static int s_fail_from = -1; /* frames from this one on are not acknowledged */
 static int s_blob_from = -1; /* after this many frames a blob transfer starts */
+static int s_report_on = -1; /* on this frame index, the remote reports its version */
+static int s_heard_on = -1;  /* on this frame index, the remote is heard (no report) */
 int rf_send_frame_acked(rf_frame_t *frame, int timeout_ms) {
     (void)timeout_ms;
     pthread_mutex_lock(&s_lock);
+    int idx = s_n;
     int rc = s_fail_from >= 0 && s_n >= s_fail_from ? -1 : 0;
     if (s_n < 64) s_sent[s_n++] = *frame;
     if (s_blob_from >= 0 && s_n >= s_blob_from) s_blob_busy = true;
+    int do_report = (s_report_on >= 0 && idx == s_report_on);
+    int do_heard = (s_heard_on >= 0 && idx == s_heard_on);
+    uint8_t slot = frame->dev_slot & 0x0F;
+    if (do_report) s_report_on = -1;
+    if (do_heard) s_heard_on = -1;
     pthread_mutex_unlock(&s_lock);
+    if (do_report) rf_receiver_remote_heard(slot, 1);
+    if (do_heard) rf_receiver_remote_heard(slot, 0);
     return rc;
 }
 
@@ -198,6 +208,23 @@ int main(void) {
     CHECK(poll_sent() == 2, "and the next activity shows it again");
     state("[{\"device\":\"61234567\",\"volume\":0.46,\"soundMode\":\"Stereo\"}]");
     CHECK(poll_sent() == 1, "its volume moves");
+
+    /* A version report during a send makes the state unknown again, so the next poll sends it whole */
+    s_report_on = 0;
+    state("[{\"device\":\"61234567\",\"volume\":0.47,\"soundMode\":\"Stereo\"}]");
+    CHECK(poll_sent() == 1 && (flags(0) & RF_RCV_SAME_TEXTS), "mid-send report: the volume step completes");
+    CHECK(poll_sent() == 2 && !(flags(0) & RF_RCV_SAME_TEXTS) && strcmp(text(1), "Stereo") == 0,
+          "mid-send report: next poll sends the whole state again");
+
+    /* A remote heard while the last try waits is not marked silent */
+    s_fail_from = 0;
+    s_heard_on = 2; /* third and last try */
+    state("[{\"device\":\"61234567\",\"volume\":0.48,\"soundMode\":\"Stereo\"}]");
+    CHECK(poll_sent() == 3, "last-try heard: all 3 tries go out");
+    s_fail_from = -1;
+    CHECK(poll_sent() == 2 && s_sent[0].payload[3] == 48 && !(flags(0) & RF_RCV_SAME_TEXTS) &&
+          strcmp(text(1), "Stereo") == 0,
+          "last-try heard: next poll sends without another remote_heard()");
 
     g_config_push_running = true;
     s_act = "-1";

@@ -501,6 +501,7 @@ static char s_page_dev[sizeof(g_rf_devices[0].id)];
 
 static bool receiver_has_room(const char *device_id) {
     if (receiver_row_is(device_id)) return true;
+    if (!remote_activity_running()) return false;
     for (int i = 0; i < RCV_ROOMS; i++)
         if (s_rooms[i].act[0] && !strcmp(s_rooms[i].device_id, device_id)) return true;
     return false;

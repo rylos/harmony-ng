@@ -339,6 +339,25 @@ int main(void) {
     g_browse_dev = 0;
     render_frame();
     CHECK(browser_list_y() == plain_y, "opened again without a state: no empty room");
+    /* A receiver that a strip showed while an activity runs opens its own page with the room;
+     * when everything is off it opens without an empty gap */
+    g_browse_dev = -1;
+    snprintf(g_active_activity_id, sizeof(g_active_activity_id), "40001");
+    g_receiver.shown = true;
+    snprintf(g_receiver.device_id, sizeof(g_receiver.device_id), "7");
+    render_frame();
+    usleep(3100 * 1000);
+    render_frame();
+    g_receiver.shown = false;
+    g_browse_dev = 0;
+    render_frame();
+    CHECK(browser_list_y() == panel_y, "opened while running after a strip showed it: keeps the room");
+    g_browse_dev = -1;
+    render_frame();
+    snprintf(g_active_activity_id, sizeof(g_active_activity_id), "-1");
+    g_browse_dev = 0;
+    render_frame();
+    CHECK(browser_list_y() == plain_y, "opened with everything off after a strip showed it: no empty gap");
     g_browse_dev = -1;
     g_rf_dev_cmd_count = saved_cmds;
     snprintf(g_active_activity_id, sizeof(g_active_activity_id), "40001");

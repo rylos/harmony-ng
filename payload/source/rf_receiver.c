@@ -26,6 +26,7 @@ static bool s_kick[MAX_PAIRED_REMOTES + 1];               /* send when it differ
 static bool s_inflight[MAX_PAIRED_REMOTES + 1];
 static bool s_silent[MAX_PAIRED_REMOTES + 1];             /* did not acknowledge: nothing until it is heard */
 static unsigned s_reports[MAX_PAIRED_REMOTES + 1];        /* its version reports: one during a send makes it unknown again */
+static unsigned s_heard[MAX_PAIRED_REMOTES + 1];          /* counts rf_receiver_remote_heard() */
 static uint8_t s_seq[MAX_PAIRED_REMOTES + 1];
 static bool s_polled;
 
@@ -124,6 +125,7 @@ typedef struct {
     uint8_t slot, seq;
     bool same_texts;
     unsigned reports;
+    unsigned heard;
     rf_receiver_info_t info;
 } send_job_t;
 
@@ -179,7 +181,8 @@ static void *send_worker(void *arg) {
     s_known[job.slot] = rc == SEND_OK && job.reports == s_reports[job.slot];
     if (rc == SEND_OK) s_sent[job.slot] = job.info;
     else if (rc == SEND_WAIT) s_kick[job.slot] = true;
-    else s_silent[job.slot] = true;
+    else if (job.heard == s_heard[job.slot]) s_silent[job.slot] = true;
+    else s_kick[job.slot] = true; /* it was heard while the last try waited */
     s_inflight[job.slot] = false;
     pthread_mutex_unlock(&s_lock);
     return NULL;
@@ -200,6 +203,7 @@ static void dispatch_locked(void) {
         job->slot = (uint8_t)slot;
         job->seq = ++s_seq[slot];
         job->reports = s_reports[slot];
+        job->heard = s_heard[slot];
         job->info = *want;
         /* turning the volume moves one frame, not four */
         job->same_texts = s_known[slot] && (sent->flags & RF_RCV_SHOWN) && strcmp(want->id, sent->id) == 0 &&
@@ -243,6 +247,7 @@ void rf_receiver_remote_heard(uint8_t slot, int reported) {
         s_known[slot] = false;
         s_reports[slot]++;
     }
+    s_heard[slot]++;
     s_silent[slot] = false;
     s_kick[slot] = true;
     pthread_mutex_unlock(&s_lock);
