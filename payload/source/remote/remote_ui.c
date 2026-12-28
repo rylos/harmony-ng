@@ -265,8 +265,8 @@ static const font_aa_t *label_fit(const char *text, const font_aa_t *font, int w
     return small;
 }
 
-void ui_label(int x, int y, int w, int h, const char *text, const font_aa_t *font,
-              uint16_t color, bool center) {
+static void draw_label(int x, int y, int w, int h, const char *text, const font_aa_t *font,
+                       uint16_t color, bool center, bool right) {
     if (!font || !text || !text[0] || w <= 0 || h <= 0) return;
     char a[128], b[128];
     int lines;
@@ -282,9 +282,20 @@ void ui_label(int x, int y, int w, int h, const char *text, const font_aa_t *fon
     for (int i = 0; i < lines; i++) {
         const char *line = i ? b : a;
         int space = w - fb_text_width_aa(line, font);
-        int tx = center ? x + space / 2 : remote_lang_is_rtl() ? x + space : x;
+        int tx = center ? x + space / 2 : right ? x + space : x;
         fb_draw_text_aa(tx, ty + i * font->height, line, color, font);
     }
+}
+
+void ui_label(int x, int y, int w, int h, const char *text, const font_aa_t *font,
+              uint16_t color, bool center) {
+    draw_label(x, y, w, h, text, font, color, center, remote_lang_is_rtl());
+}
+
+/* As ui_label, against the right or the left edge whatever the language */
+void ui_label_side(int x, int y, int w, int h, const char *text, const font_aa_t *font,
+                   uint16_t color, bool right) {
+    draw_label(x, y, w, h, text, font, color, false, right);
 }
 
 void show_notice(const char *msg, int duration_ms) {

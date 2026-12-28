@@ -623,6 +623,32 @@ static int receiver_page_h(void) {
     return receiver_panel_h() + 6;
 }
 
+/* Half-width buttons with an icon in at least one of them line up: icons in one column, labels in
+ * the next, also of a button without an icon. Without any icon the labels stay centred. */
+enum { HALF_ICON = 20, HALF_ICON_X = 6, HALF_LABEL_X = HALF_ICON_X + HALF_ICON + 6 };
+static bool half_buttons_have_icons(int n) {
+    for (int i = 0; i < n; i++) {
+        char label[RF_BUTTON_LABEL_SIZE] = {0}, icon_key[24] = {0}, path[128];
+        uint8_t w_enum = 0, icon_only = 0;
+        uint16_t icon_id = 0;
+        if (get_active_btn_item(RF_CTYPE_SCREEN_BTN, i, label, sizeof(label), NULL, NULL,
+                                icon_key, sizeof(icon_key), &icon_id, &w_enum, &icon_only, NULL) != 0) continue;
+        if (w_enum == RF_BTN_WIDTH_HALF && !icon_only &&
+            (resolve_button_icon_id(icon_id, path, sizeof(path)) ||
+             resolve_button_icon(icon_key, label, path, sizeof(path)))) return true;
+    }
+    return false;
+}
+
+static void draw_half_button(int x, int y, int w, int h, const char *icon, const char *label, bool rtl, int mark_w) {
+    if (icon) blit_png_file(rtl ? x + w - HALF_ICON_X - HALF_ICON : x + HALF_ICON_X, y + (h - HALF_ICON) / 2,
+                            HALF_ICON, HALF_ICON, icon);
+    int room = w - HALF_LABEL_X - 2;
+    /* the state's mark is in the top right corner, over the end of a label that fills its room */
+    if (mark_w && !rtl && fb_text_width_aa(label, &g_font_main) > room - mark_w) room -= mark_w;
+    ui_label_side(rtl ? x + 2 : x + HALF_LABEL_X, y + 1, room, h - 2, label, &g_font_main, RGB_WHITE, rtl);
+}
+
 void render_devices_screen(void) {
     int total = get_active_btn_count(RF_CTYPE_SCREEN_BTN);
 
@@ -645,6 +671,7 @@ void render_devices_screen(void) {
     int clip_bot = g.y + g.view_h;
     uint64_t now = get_monotonic_ms();
 
+    bool half_columns = half_buttons_have_icons(n);
     fb_clip_rows(g.y, clip_bot);
     for (int idx = 0; idx < n; idx++) {
         int x = rects[idx].x;
@@ -733,19 +760,12 @@ void render_devices_screen(void) {
                 continue;
             }
             ui_label(x + 3, y + 1, w - 6, h - 2, caption, f, text_col, true);
+        } else if (w_enum == RF_BTN_WIDTH_HALF && half_columns && !confirming) {
+            draw_half_button(x, y, w, h, has_btn_icon ? btn_icon_path : NULL, disp, rtl, mark_w);
         } else {
             bool icon_drawn = false;
-            if (!confirming && has_btn_icon) {
-                int tw = fb_text_width_aa(disp, f);
-                if (w_enum == RF_BTN_WIDTH_HALF && tw + 26 <= w - 8) {
-                    int left = x + (w - 26 - tw)/2;
-                    if (blit_png_file(rtl ? left + tw + 6 : left, y + (h - 20)/2, 20, 20, btn_icon_path)) {
-                        fb_draw_text_aa(rtl ? left : left + 26, y + (h - f->height)/2, disp, text_col, f);
-                        continue;
-                    }
-                }
+            if (!confirming && has_btn_icon)
                 icon_drawn = blit_png_file(rtl ? x+w-30 : x+8, y + (h - 22) / 2, 22, 22, btn_icon_path);
-            }
             int tx = icon_drawn ? (x + 36) : (x + 10);
             int max_tw = (x + w - 8) - tx - mark_w;
             if (rtl) max_tw -= 2; /* match the mirrored 10px text inset */
@@ -1769,22 +1789,24 @@ void render_device_browser_view(void) {
     render_device_page(false);
 }
 
-/* A command's name in the middle of its row, after its icon (a path, or NULL), or the icon alone */
+/* A command's name at the start of its row and its icon (a path, or NULL) at the end, so that the
+ * names line up with and without an icon; or the icon alone, in the middle */
 static void command_row(int y, int width, int card_h, const char *label, uint16_t col, const char *icon, bool icon_only) {
     int icon_size = ui_row_icon_size(20, card_h, width), iy = y + (card_h - icon_size) / 2;
     if (icon && icon_only && blit_png_file(BROWSER_X + (width - icon_size) / 2, iy, icon_size, icon_size, icon)) return;
-    /* An icon must never displace a command name. */
-    int tw = fb_text_width_aa(label, &g_font_main);
-    icon_size = ui_row_icon_size(20, card_h, width - 12 - 6 - tw);
-    iy = y + (card_h - icon_size) / 2;
-    int block = tw + icon_size + 6;
-    int bx = BROWSER_X + (width - block) / 2;
     bool rtl = label_is_rtl(label);
-    if (icon && block <= width - 12 && blit_png_file(rtl ? bx + tw + 6 : bx, iy, icon_size, icon_size, icon)) {
-        fb_draw_text_aa(rtl ? bx : bx + icon_size + 6, y + (card_h - g_font_main.height) / 2, label, col, &g_font_main);
-    } else {
-        ui_label(BROWSER_X + 6, y, width - 12, card_h, label, &g_font_main, col, true);
+    int x = BROWSER_X + 6, room = width - 12;
+    /* An icon must never displace a command name. */
+    int left = room - 6 - fb_text_width_aa(label, &g_font_main);
+    if (icon && left >= 20) {
+        icon_size = ui_row_icon_size(20, card_h, left);
+        iy = y + (card_h - icon_size) / 2;
+        if (blit_png_file(rtl ? x : x + room - icon_size, iy, icon_size, icon_size, icon)) {
+            room -= icon_size + 6;
+            if (rtl) x += icon_size + 6;
+        }
     }
+    ui_label_side(x, y, room, card_h, label, &g_font_main, col, rtl);
 }
 
 /* A round-cornered button of a thermostat's target with a "-" or a "+"; way: -1 or 1 */
@@ -1943,7 +1965,7 @@ static void render_device_page(bool preview) {
                 }
             } else if (kind == RF_HA_KIND_SELECT) {
                 /* it opens the list of its options */
-                ui_label(BROWSER_X + 20, y, width - 40, card_h, text, &g_font_main, col, true);
+                ui_label_side(BROWSER_X + 6, y, width - 26, card_h, text, &g_font_main, col, false);
                 fb_chevron(BROWSER_X + width - 12, y + card_h / 2, false, is_sel ? RGB_TEAL : RGB_TEXT_MUTED);
             } else {
                 bool icon = !confirming && !remote_ha_away() &&

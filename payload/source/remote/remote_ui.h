@@ -89,6 +89,8 @@ const font_aa_t *ui_display_font(void);
 const font_aa_t *ui_device_font(void);
 void ui_label(int x, int y, int w, int h, const char *text, const font_aa_t *font,
               uint16_t color, bool center);
+void ui_label_side(int x, int y, int w, int h, const char *text, const font_aa_t *font,
+                   uint16_t color, bool right);
 /* Coordinates of the status title and the moving page marker. */
 typedef struct {
     int right, bottom; /* title fade area, mirrored about the LCD centre */
