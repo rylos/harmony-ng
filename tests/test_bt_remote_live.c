@@ -265,7 +265,7 @@ int main(void) {
     dispatch_bd_button_event("blue", 1);
     dispatch_bd_button_event("blue", 2);
     dispatch_bd_button_event("blue", 0);
-    wait_requests(3);
+    wait_requests(6); /* each event is two posts: the button event and the command */
     static const char *const bd_acts[] = { "press", "hold", "release" };
     for (int i = 0; i < 3; i++) {
         const char *stepped = find_body("/api/ir-send", i);
