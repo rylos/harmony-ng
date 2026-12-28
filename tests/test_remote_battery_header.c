@@ -140,26 +140,55 @@ int main(void) {
                     else if (g_backbuffer[i] == fill && y > by && y < by+10) pixels++;
                 }
                 assert(g_backbuffer[by*FB_WIDTH+bx+9] != RGB_WHITE && pixels >= 20);
+                /* The number inside the battery: 25 by 13 pixels that end where the icon ends.
+                 * Beside the title, which may move or shrink, nothing else of the header changes. */
+                for (int mode=BATTERY_DISPLAY_FILLED; mode<=BATTERY_DISPLAY_LEVEL; mode++) {
+                    header_layout_t number;
+                    g_battery_display=mode;header_layout(&number);
+                    if (!level) check_layout(&number, usb, timer, update != 0);
+                    int nx=number.battery_x, ny=by-1;
+                    assert(nx == bx-4 && number.clock_y == icon.clock_y);
+                    reads=titles=0;memset(g_backbuffer,0,FB_SIZE);render_header();
+                    assert(reads == 1 && titles == 1);
+                    int right=FB_WIDTH-1;
+                    for (int y=0; y<18; y++) for (int x=nx+25; x<=right; x++)
+                        assert(before[y*FB_WIDTH+x] == g_backbuffer[y*FB_WIDTH+x]);
+                    const uint16_t *row=&g_backbuffer[(ny+6)*FB_WIDTH+nx];
+                    bool filled = mode == BATTERY_DISPLAY_FILLED;
+                    assert(row[24] == (filled ? fill : RGB_WHITE));      /* the terminal */
+                    assert(row[0] == (filled ? fill : RGB_WHITE));       /* the left edge */
+                    int pct = levels[level] > 100 ? 100 : levels[level];
+                    if (pct == 100) {
+                        assert(filled ? row[22] == fill : row[20] != g_backbuffer[(ny+1)*FB_WIDTH+nx+20]);
+                        /* all three digits: 1, 0, 0 at columns 4, 8 and 14, clear of both edges */
+                        uint16_t ink = filled ? (ui_footer_visible() ? g_theme.pal.status_bg : RGB_HEADER) : RGB_WHITE;
+                        assert(row[5] == ink && row[8] == ink && row[12] == ink && row[14] == ink && row[18] == ink);
+                        assert(row[3] != ink && row[19] != ink && row[7] != ink && row[13] != ink);
+                    } else if (filled) {
+                        assert(row[22] != fill);                         /* not full: a dim end */
+                    }
+                }
                 cases++;
             }
         }
     }
-    static const char *expected[7][4] = {
-        { "Battery Level", "Battery display", "Icon", "Percent" },
-        { "Akkustand", "Batterieanzeige", "Symbol", "Prozent" },
-        { "Niveau batterie", "Affichage pile", "Icone", "Pourcent" },
-        { "Batterijniveau", "Batterijweergave", "Icoon", "Procent" },
-        { "Nivel de bateria", "Vista bateria", "Icono", "Porcentaje" },
-        { "Livello batteria", "Vista batteria", "Icona", "Percentuale" },
-        { "רמת סוללה", "תצוגת סוללה", "סמל", "אחוזים" }
+    static const char *expected[7][6] = {
+        { "Battery Level", "Battery display", "Icon", "Percent", "Filled + %", "Icon + %" },
+        { "Akkustand", "Batterieanzeige", "Symbol", "Prozent", "Voll + %", "Symbol + %" },
+        { "Niveau batterie", "Affichage pile", "Icone", "Pourcent", "Pleine + %", "Icone + %" },
+        { "Batterijniveau", "Batterijweergave", "Icoon", "Procent", "Gevuld + %", "Icoon + %" },
+        { "Nivel de bateria", "Vista bateria", "Icono", "Porcentaje", "Llena + %", "Icono + %" },
+        { "Livello batteria", "Vista batteria", "Icona", "Percentuale", "Piena + %", "Icona + %" },
+        { "רמת סוללה", "תצוגת סוללה", "סמל", "אחוזים", "מלא + %", "סמל + %" }
     };
-    const remote_str_id_t ids[] = { STR_BATTERY_LEVEL, STR_BATTERY_DISPLAY, STR_BATTERY_ICON, STR_BATTERY_PERCENT };
+    const remote_str_id_t ids[] = { STR_BATTERY_LEVEL, STR_BATTERY_DISPLAY, STR_BATTERY_ICON, STR_BATTERY_PERCENT,
+                                    STR_BATTERY_FILLED, STR_BATTERY_LEVEL_NUMBER };
     g_current_view = VIEW_SETTINGS;
     g_settings_subview = SETTINGS_VIEW_POWER;
     checking_power = true;
     for (int lang = 0; lang < REMOTE_LANG_COUNT; lang++) {
         g_language = lang;
-        for (int i = 0; i < 4; i++) assert(!strcmp(tr(ids[i]), expected[lang][i]));
+        for (int i = 0; i < 6; i++) assert(!strcmp(tr(ids[i]), expected[lang][i]));
         for (int mode = 0; mode < BATTERY_DISPLAY_COUNT; mode++) {
             expected_mode = expected[lang][mode + 2];
             g_battery_display = mode;
@@ -180,6 +209,6 @@ int main(void) {
     assert(get_settings_sub_count()==6);
     for (int row = 0; row < 6; row++)
         assert(settings_item_at(120, SETTINGS_LIST_Y + 21 + row * 42) == row);
-    printf("PASS: %d icon/percentage pairs, identical pixels outside 21x11 battery slot; centred titles, markers and full warning text; one read; no simultaneous icon; seven-language translations, Power screen values/icons; setting cycle/persistence/range/geometry\n",cases);
+    printf("PASS: %d icon/percentage pairs, identical pixels outside 21x11 battery slot; the number inside the battery at 0 to 100%%; centred titles, markers and full warning text; one read; no simultaneous icon; seven-language translations, Power screen values/icons; setting cycle/persistence/range/geometry\n",cases);
     free(before);free(g_fb_mem);
 }

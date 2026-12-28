@@ -303,7 +303,9 @@ void show_notice(const char *msg, int duration_ms) {
  * The right group has an optional second line for USB, timer and updates.
  * The title and its page track always share the physical centreline. */
 enum { HDR_Y = 9, STATUS_W = 15, STATUS_H = 13,
-       BATT_W = 21, BATT_H = 11 };
+       BATT_W = 21, BATT_H = 11,
+       /* the battery with its level as a number inside: the body, a gap and the terminal */
+       BATT_NUM_BODY_W = 23, BATT_NUM_W = BATT_NUM_BODY_W + 2, BATT_NUM_H = 13 };
 _Static_assert(sizeof(status_battery) == BATT_W * BATT_H + 1, "battery mask has the wrong size");
 _Static_assert(sizeof(status_lost) == STATUS_W * STATUS_H + 1 &&
                sizeof(status_silent) == sizeof(status_lost) && sizeof(status_timer) == sizeof(status_lost) &&
@@ -344,7 +346,8 @@ void header_layout(header_layout_t *l) {
     l->nav_w = 0;
 
     int right = FB_WIDTH - 5;
-    l->battery_x = right - fb_text_width_aa("00:00", hdr_font) - 5 - BATT_W;
+    l->battery_x = right - fb_text_width_aa("00:00", hdr_font) - 5 -
+                   (g_battery_display >= BATTERY_DISPLAY_FILLED ? BATT_NUM_W : BATT_W);
     bool usb = !strcmp(g_battery_info.powersource, "usb");
     bool sleep = ui_sleep_timer_running();
     bool update = g_update_config_available ||
@@ -512,6 +515,55 @@ static void draw_battery_percent(int x, int y, int percent, uint16_t color) {
     }
 }
 
+static void battery_px(int x, int y, uint16_t color, bool half) {
+    if (half) color = fb_mix(g_backbuffer[y * FB_WIDTH + x], color, 16);
+    fb_fill_rect(x, y, 1, 1, color);
+}
+
+/* A battery with its level as a number inside, without a percent sign: 100 fits too. filled: a
+ * solid body, bright up to the level, and digits in the color of the bar behind on the bright part.
+ * Otherwise an outline with the level in a darker shade behind the digits. */
+static void draw_battery_number(int x, int y, int percent, uint16_t color, uint16_t bar, bool filled) {
+    static const uint8_t glyphs[10][7] = {
+        {14,17,17,17,17,17,14}, {2,6,2,2,2,2,7},       {14,17,1,2,4,8,31},   {31,2,4,2,1,17,14},
+        {2,6,10,18,31,2,2},     {31,16,30,1,1,17,14},  {6,8,16,30,17,17,14}, {31,1,2,4,8,8,8},
+        {14,17,17,14,17,17,14}, {14,17,17,15,1,2,12}
+    };
+    enum { W = BATT_NUM_BODY_W, H = BATT_NUM_H };
+    int inset = filled ? 0 : 2;
+    int level = inset + (W - 2 * inset) * percent / 100; /* first column past the level */
+    if (level < inset + 2) level = inset + 2;
+    uint16_t empty = fb_mix(bar, RGB_WHITE, 10), shade = fb_mix(bar, color, color == RGB_WHITE ? 12 : 18);
+    for (int j = 0; j < H; j++) {
+        for (int i = 0; i < W; i++) {
+            int ex = i < W - 1 - i ? i : W - 1 - i, ey = j < H - 1 - j ? j : H - 1 - j;
+            if (ex + ey == 0) continue; /* a cut corner */
+            /* the pixels beside it: softened in the solid body; whole in the outline, with a soft
+             * one inside the corner, or the outline looks open there */
+            if (filled) battery_px(x + i, y + j, i < level ? color : empty, ex + ey == 1);
+            else if (ex == 0 || ey == 0) battery_px(x + i, y + j, RGB_WHITE, false);
+            else if (ex == 1 && ey == 1) battery_px(x + i, y + j, RGB_WHITE, true);
+            else if (ex >= inset && ey >= inset && i < level) battery_px(x + i, y + j, shade, false);
+        }
+    }
+    uint16_t cap = filled ? color : RGB_WHITE;
+    for (int j = -2; j <= 2; j++) battery_px(x + W + 1, y + H / 2 + j, cap, j == -2 || j == 2);
+
+    char digits[4];
+    snprintf(digits, sizeof(digits), "%d", percent);
+    int width = -1;
+    for (const char *p = digits; *p; p++) width += (*p == '1' ? 3 : 5) + 1;
+    int col = (W - width) / 2, top = (H - 7) / 2;
+    for (const char *p = digits; *p; p++) {
+        int w = *p == '1' ? 3 : 5;
+        for (int row = 0; row < 7; row++)
+            for (int k = 0; k < w; k++)
+                if (glyphs[*p - '0'][row] & (1 << (w - 1 - k)))
+                    battery_px(x + col + k, y + top + row, filled && col + k < level ? bar : RGB_WHITE, false);
+        col += w + 1;
+    }
+}
+
 static ui_heading_t s_heading;
 static void draw_page_title(const header_layout_t *l, ui_view_t page);
 
@@ -644,6 +696,9 @@ static void draw_header(ui_view_t page, bool live) {
     uint16_t fill = g_battery_info.charging ? RGB_TEAL : pct <= 20 ? RGB_RED : RGB_WHITE;
     if (g_battery_display == BATTERY_DISPLAY_PERCENT) {
         draw_battery_percent(bx, by + 1, pct, fill);
+    } else if (g_battery_display != BATTERY_DISPLAY_ICON) {
+        draw_battery_number(bx, by - 1, pct, fill, footer ? g_theme.pal.status_bg : RGB_HEADER,
+                            g_battery_display == BATTERY_DISPLAY_FILLED);
     } else {
         status_mask(bx, by, BATT_W, BATT_H, status_battery, RGB_WHITE);
         int fw = (BATT_W - 6) * pct / 100;

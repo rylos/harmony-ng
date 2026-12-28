@@ -212,6 +212,10 @@ static const char * const g_remote_strings[STR_COUNT][REMOTE_LANG_COUNT] = {
     { "Icon", "Symbol", "Icone", "Icoon", "Icono", "Icona", "סמל" },
     /* STR_BATTERY_PERCENT */
     { "Percent", "Prozent", "Pourcent", "Procent", "Porcentaje", "Percentuale", "אחוזים" },
+    /* STR_BATTERY_FILLED */
+    { "Filled + %", "Voll + %", "Pleine + %", "Gevuld + %", "Llena + %", "Piena + %", "מלא + %" },
+    /* STR_BATTERY_LEVEL_NUMBER */
+    { "Icon + %", "Symbol + %", "Icone + %", "Icoon + %", "Icono + %", "Icona + %", "סמל + %" },
     /* STR_BATTERY_VOLTAGE */
     { "Battery Voltage", "Akkuspannung", "Tension batterie", "Batterijspanning", "Voltaje de bateria", "Tensione batteria", "מתח סוללה" },
     /* STR_SUSPEND_RAM */

@@ -383,7 +383,7 @@ extern int g_act_trigger_count;
 extern bool g_gyro_enabled;
 extern int g_deep_standby_min;
 extern int g_btn_backlight_mode;
-enum { BATTERY_DISPLAY_ICON, BATTERY_DISPLAY_PERCENT, BATTERY_DISPLAY_COUNT };
+enum { BATTERY_DISPLAY_ICON, BATTERY_DISPLAY_PERCENT, BATTERY_DISPLAY_FILLED, BATTERY_DISPLAY_LEVEL, BATTERY_DISPLAY_COUNT };
 extern int g_battery_display;
 enum { CLOCK_FORMAT_24H, CLOCK_FORMAT_12H, CLOCK_FORMAT_COUNT };
 extern int g_clock_format;

@@ -336,11 +336,19 @@ Live hardware telemetry was captured via battery ADC moving-average tracking (`/
 
 ## Status Bar
 
-Settings > POWER > Battery display selects **Icon** (default) or **Percent**. The modes
-are mutually exclusive and use the same 21-pixel slot in the status bar, leaving the clock
-and connection warnings unchanged. Compact percentage digits use the charging/low-battery
-color of the icon. The choice is saved locally in `battery_display` (0 or 1); it does not
-change the battery estimate, sampling schedule or RF protocol.
+Settings > POWER > Battery display selects one of four modes:
+
+| Mode | `battery_display` | What it shows |
+|---|---|---|
+| **Icon** (default) | 0 | A battery filled up to its level |
+| **Percent** | 1 | The percentage as compact digits, in the charging/low-battery color of the icon |
+| **Filled + %** | 2 | A solid battery, bright up to its level, with the number inside |
+| **Icon + %** | 3 | The outline of a battery with the number inside and the level in a darker shade behind it |
+
+Icon and Percent use the same 21-pixel slot in the status bar. The two with the number inside
+are 25 pixels wide, which leaves the page title 4 pixels less; 100 fits without a percent sign.
+The clock and the connection warnings are the same in every mode. The choice is saved locally
+in `battery_display`; it does not change the battery estimate, sampling schedule or RF protocol.
 
 ## Physical Button Navigation
 
@@ -516,7 +524,7 @@ settings does not restore the schedule. The schedule itself uses no extra RF fie
 - **Battery level** shows the percentage. Tap the row for voltage and charging state.
   - The percentage (`remote_battery.c`): the voltage maps to a curve through the stock firmware's points for this remote (3.55 V shutdown = 0 %, 3.70 V = 30 %, 3.85 V = 75 %, 3.90 V = 90 %, 3.95 V and up = 100 %, linear between them).
   - The voltage sags under load, so with the screen on the percentage falls by at most one point per 2 minutes; a reading after 30 s with the screen off sets it. A restart of `remote_ui` without a reboot (an update or **Restart remote** on battery, a crash) goes on from the last percentage, kept in `/tmp/remote_battery_state` for 10 minutes.
-- **Battery display** switches between an icon and a percentage in the status bar.
+- **Battery display** switches between an icon, a percentage and two icons with the number inside in the status bar.
 - **Suspend** opens a 10-second countdown. Choose Cancel or Sleep now. On USB power it refuses ("Unplug USB first!"), on the cradle it only blanks the screen, and it does not suspend while a sync, an update, a pairing or an activity switch runs.
 
 ### 5. System

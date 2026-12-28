@@ -53,6 +53,7 @@ static void usage(void) {
         "  --battery PCT     battery level (default 80)\n"
         "  --usb             show USB power\n"
         "  --charging        show the battery charging\n"
+        "  --battery-display N  0 icon, 1 percent, 2 filled with the number, 3 icon with the number\n"
         "  --no-hub          show the RF link as lost\n"
         "  --link-loss PCT   share of link reports and Hub replies lost (default 0: four bars)\n"
         "  --hub-silent      show the link up but the Hub not answering\n"
@@ -282,6 +283,11 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--battery")) { TAKE(); o.battery = atoi(v); }
         else if (!strcmp(a, "--usb")) { o.usb = true; }
         else if (!strcmp(a, "--charging")) { o.charging = true; }
+        else if (!strcmp(a, "--battery-display")) {
+            TAKE();
+            int mode = atoi(v);
+            if (mode >= 0 && mode < BATTERY_DISPLAY_COUNT) o.battery_display = mode;
+        }
         else if (!strcmp(a, "--no-hub")) { o.no_hub = true; }
         else if (!strcmp(a, "--link-loss")) { TAKE(); o.link_loss = atoi(v); }
         else if (!strcmp(a, "--hub-silent")) { o.hub_silent = true; }

@@ -18,6 +18,7 @@ typedef struct {
     int battery;
     bool usb;
     bool charging;
+    int battery_display; /* BATTERY_DISPLAY_*, 0 the icon */
     bool no_hub;
     int link_loss;       /* percent of link reports and Hub replies lost; 0 shows four bars */
     bool hub_silent;     /* the link is up but the Hub doesn't answer */
