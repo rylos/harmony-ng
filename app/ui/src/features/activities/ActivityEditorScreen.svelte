@@ -66,7 +66,7 @@
   interface Props extends ScreenProps {
     http?: Pick<HubHttpClient, 'get' | 'post'> & IconPickerHttp;
     hub?: Pick<HubStore, 'configChanged' | 'staleFiles' | 'markFresh' | 'rfStatus'> &
-      Partial<Pick<HubStore, 'snapshot'>>;
+      Partial<Pick<HubStore, 'snapshot' | 'deviceStates'>>;
     snackbar?: SnackbarService;
     inventory?: Pick<InventoryStore, 'devices' | 'error' | 'follow' | 'load'>;
     /** The app's, so a test still running keeps the button off in a later editor. */
@@ -444,6 +444,7 @@
           {liveTest}
           bind:selected={sequence}
           {rules}
+          states={hub.deviceStates}
           {conditions}
         />
       {:else}

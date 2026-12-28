@@ -2683,6 +2683,9 @@ const nb: Catalog = {
     state_seconds: 'I høyst (sekunder)',
     state_seconds_hint:
       'En nettverkssjekk eller Home Assistant kan merke en endring noen sekunder for sent.',
+    suggest_wait:
+      'Etter denne kommandoen venter Huben bare i {wait} s. Den kan også vente til enhetens tilstand viser «{state}», i høyst {limit} s. Den faste ventetiden blir værende.',
+    suggest_wait_take: 'Vent også på tilstanden',
     if_it_fails: 'Hvis det mislykkes',
     fail_go_on: 'Fortsett med neste trinn',
     fail_retry: 'Send den én gang til',

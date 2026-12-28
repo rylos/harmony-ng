@@ -2736,6 +2736,9 @@ const de: Catalog = {
     state_seconds: 'Höchstens (Sekunden)',
     state_seconds_hint:
       'Eine Netzwerkprüfung oder Home Assistant kann eine Änderung einige Sekunden später bemerken.',
+    suggest_wait:
+      'Nach diesem Befehl wartet der Hub nur {wait} s. Er kann auch warten, bis der Zustand des Geräts „{state}“ zeigt, höchstens {limit} s. Die feste Wartezeit bleibt.',
+    suggest_wait_take: 'Auch auf den Zustand warten',
     if_it_fails: 'Bei einem Fehler',
     fail_go_on: 'Mit dem nächsten Schritt weitermachen',
     fail_retry: 'Noch einmal senden',

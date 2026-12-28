@@ -2695,6 +2695,9 @@ const es: Catalog = {
     state_seconds: 'Durante como máximo (segundos)',
     state_seconds_hint:
       'Una comprobación de red o Home Assistant puede notar un cambio con unos segundos de retraso.',
+    suggest_wait:
+      'Tras este comando, el Hub solo espera {wait} s. También puede esperar a que el estado del dispositivo muestre «{state}», durante {limit} s como máximo. La espera fija se mantiene.',
+    suggest_wait_take: 'Esperar también el estado',
     if_it_fails: 'Si falla',
     fail_go_on: 'Continuar con el paso siguiente',
     fail_retry: 'Enviarlo una vez más',

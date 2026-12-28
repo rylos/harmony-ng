@@ -2689,6 +2689,9 @@ const nn: Catalog = {
     state_seconds: 'I høgst (sekund)',
     state_seconds_hint:
       'Ein nettverkssjekk eller Home Assistant kan merke ei endring nokre sekund for seint.',
+    suggest_wait:
+      'Etter denne kommandoen ventar Huben berre i {wait} s. Han kan òg vente til tilstanden til eininga viser «{state}», i høgst {limit} s. Den faste ventetida blir verande.',
+    suggest_wait_take: 'Vent òg på tilstanden',
     if_it_fails: 'Om det mislukkast',
     fail_go_on: 'Hald fram med neste steg',
     fail_retry: 'Send han éin gong til',

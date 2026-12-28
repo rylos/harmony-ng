@@ -2719,6 +2719,9 @@ const nl: Catalog = {
     state_seconds: 'Hoogstens (seconden)',
     state_seconds_hint:
       'Een netwerkcontrole of Home Assistant kan een wijziging enkele seconden later opmerken.',
+    suggest_wait:
+      'Na dit commando wacht de Hub alleen {wait} s. Hij kan ook wachten tot de status van het apparaat “{state}” laat zien, hoogstens {limit} s. De vaste wachttijd blijft.',
+    suggest_wait_take: 'Ook op de status wachten',
     if_it_fails: 'Als hij mislukt',
     fail_go_on: 'Doorgaan met de volgende stap',
     fail_retry: 'Nog één keer versturen',

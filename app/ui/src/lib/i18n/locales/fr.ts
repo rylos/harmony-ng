@@ -2725,6 +2725,9 @@ const fr: Catalog = {
     state_seconds: 'Pendant au plus (secondes)',
     state_seconds_hint:
       'Un test réseau ou Home Assistant peut remarquer un changement avec quelques secondes de retard.',
+    suggest_wait:
+      'Après cette commande, le Hub attend seulement {wait} s. Il peut aussi attendre que l’état de l’appareil montre « {state} », pendant {limit} s au plus. L’attente fixe reste.',
+    suggest_wait_take: 'Attendre aussi l’état',
     if_it_fails: 'En cas d’échec',
     fail_go_on: 'Passer à l’étape suivante',
     fail_retry: 'L’envoyer encore une fois',

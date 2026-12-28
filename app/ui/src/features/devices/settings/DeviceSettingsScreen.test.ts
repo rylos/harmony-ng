@@ -10,6 +10,8 @@ import type { ActivityStep, BtStatusEvent, Device, HubSnapshot } from '../../../
 import { btStatusFixture } from '../../../test/fixtures/btStatus';
 import { inventoryFixture } from '../../../test/fixtures/inventory';
 import { pluginsFixture } from '../../../test/fixtures/plugins';
+import { deviceStatesFromSnapshot } from '../../../lib/services/wsProtocol';
+import { deviceStateOnFixture } from '../../../test/fixtures/deviceState';
 import { snapshotWith } from '../../../test/fixtures/snapshot';
 import { devicesTab } from '../../../test/harness/devices-tab.svelte';
 import { holdNextCall, mockHubHttp } from '../../../test/mock-hub-http';
@@ -73,7 +75,8 @@ function setup(
   );
   const router = createRouter();
   const snackbar = { show: vi.fn(() => 1) };
-  const hub = { btStatus: null as BtStatusEvent | null, snapshot };
+  const deviceStates = snapshot ? deviceStatesFromSnapshot(snapshot) : {};
+  const hub = { btStatus: null as BtStatusEvent | null, snapshot, deviceStates };
   render(DeviceSettingsScreen, {
     props: { params: { id }, inventory: tab.inventory, hub, http, snackbar },
     context: routerContext(router),
@@ -384,6 +387,38 @@ describe('DeviceSettingsScreen', () => {
     expect(again()).toBeNull();
     await userEvent.click(screen.getByRole('radio', { name: /^Its Bluetooth link/ }));
     expect(again()).not.toBeNull();
+  });
+
+  it('suggests that a power toggle waits for the state too, by the way it switches', async () => {
+    const toggle = [{ type: 'Command', deviceId: '2001', command: 'PowerToggle', delay: 4000 }];
+    const { http } = setup(
+      '2001',
+      undefined,
+      (device) => ({
+        ...device,
+        commands: [{ name: 'PowerToggle' }],
+        stateSource: 'ha',
+        powerOnSequence: toggle,
+        powerOffSequence: toggle,
+      }),
+      [],
+      { ...snapshotWith('fsm'), device_state: [{ ...deviceStateOnFixture, power: 'off' }] },
+    );
+    await userEvent.click(await screen.findByRole('radio', { name: /Custom steps/ }));
+    const take = () => screen.getByRole('button', { name: 'Also wait for the state' });
+    expect(take()).toHaveAccessibleDescription(/shows “On”/);
+    await userEvent.click(screen.getByRole('tab', { name: 'Turn off' }));
+    expect(take()).toHaveAccessibleDescription(/shows “Off”/);
+    await userEvent.click(take());
+    await userEvent.click(save());
+    const verify = { condition: 'off', timeout_ms: 45000 };
+    expect(http.post).toHaveBeenCalledWith(
+      '/api/device-save',
+      expect.objectContaining({
+        powerOnSequence: toggle,
+        powerOffSequence: [{ ...toggle[0], complete: 'verified', verify }],
+      }),
+    );
   });
 
   it('waits for the state and the inputs as they are edited', async () => {

@@ -2650,6 +2650,9 @@ const en = {
     state_never: 'The device’s state never shows this after this command: choose another one.',
     state_seconds: 'For at most (seconds)',
     state_seconds_hint: 'A network check or Home Assistant can notice a change some seconds late.',
+    suggest_wait:
+      'After this command the Hub only waits {wait} s. It can also wait until the device’s state shows “{state}”, for {limit} s at most. The fixed wait stays.',
+    suggest_wait_take: 'Also wait for the state',
     if_it_fails: 'If it fails',
     fail_go_on: 'Go on with the next step',
     fail_retry: 'Send it once more',
