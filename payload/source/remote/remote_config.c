@@ -422,6 +422,27 @@ bool resolve_button_icon_id(uint16_t icon_id, char *out_path, size_t max_len) {
     return true;
 }
 
+/* True if a lower-case name has the color as a word, or joined to key, button or color ("keyred",
+ * "red_button", "color_blue"): "Più freddo", "Shared" and "Infrared" are not red. */
+static bool names_color(const char *low, const char *color) {
+    static const char *const joined[] = { "key", "button", "btn", "color", "colour" };
+    size_t n = strlen(color);
+    for (const char *p = strstr(low, color); p; p = strstr(p + 1, color)) {
+        bool before = p == low || !isalpha((unsigned char)p[-1]);
+        bool after = !isalpha((unsigned char)p[n]);
+        for (size_t i = 0; i < sizeof(joined) / sizeof(joined[0]); i++) {
+            size_t k = strlen(joined[i]);
+            if ((size_t)(p - low) >= k && strncmp(p - k, joined[i], k) == 0) before = true;
+            if (strncmp(p + n, joined[i], k) == 0) after = true;
+        }
+        /* UTF-8: a byte of an accented letter is part of the word */
+        if (p > low && ((unsigned char)p[-1] & 0x80)) before = false;
+        if ((unsigned char)p[n] & 0x80) after = false;
+        if (before && after) return true;
+    }
+    return false;
+}
+
 bool resolve_button_icon(const char *icon_key, const char *label, char *out_path, size_t max_len) {
     if (!out_path || max_len == 0) return false;
     out_path[0] = '\0';
@@ -529,13 +550,13 @@ bool resolve_button_icon(const char *icon_key, const char *label, char *out_path
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/commands/numpad.png");
     } else if (strstr(low, "seq") || strstr(low, "macro")) {
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/commands/sequence.png");
-    } else if (strstr(low, "red")) {
+    } else if (names_color(low, "red")) {
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/commands/127.png");
-    } else if (strstr(low, "green")) {
+    } else if (names_color(low, "green")) {
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/commands/83.png");
-    } else if (strstr(low, "yellow")) {
+    } else if (names_color(low, "yellow")) {
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/commands/172.png");
-    } else if (strstr(low, "blue")) {
+    } else if (names_color(low, "blue")) {
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/commands/40.png");
     } else {
         return false;

@@ -1352,6 +1352,23 @@ int main(void) {
         assert(resolve_button_icon(NULL, "Power Off", other, sizeof(other)) && strstr(other, "/116.png"));
         printf("[+] Only fast forward commands get the Fast Forward icon\n");
 
+        /* A color as a word, or joined to key, button or color: not inside another word */
+        static const struct { const char *name, *icon; } colors[] = {
+            { "Red", "127" }, { "KeyRed", "127" }, { "ButtonRed", "127" }, { "red_button", "127" }, { "RedButton", "127" },
+            { "Color Red", "127" }, { "ColorGreen", "83" }, { "Green", "83" }, { "Yellow", "172" }, { "Blue", "40" },
+            { "BtnBlue", "40" },
+        };
+        static const char *const no_color[] = { "Pi\xc3\xb9 freddo", "Shared", "Infrared", "Credits", "Evergreen", "Bluetooth",
+                                                "Redo", "red\xc3\xa9marrer" };
+        for (size_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++) {
+            char want[96];
+            snprintf(want, sizeof(want), "/opt/luadraws/appscommon/asset/commands/%s.png", colors[i].icon);
+            assert(resolve_button_icon(NULL, colors[i].name, other, sizeof(other)) && !strcmp(other, want));
+        }
+        for (size_t i = 0; i < sizeof(no_color) / sizeof(no_color[0]); i++)
+            assert(!resolve_button_icon(NULL, no_color[i], other, sizeof(other)));
+        printf("[+] A color inside another word gives no color icon\n");
+
         FILE *bad_icon = fopen("/data/assets/custom/activity_broken.png", "wb");
         assert(bad_icon);
         fputs("not a PNG", bad_icon);
