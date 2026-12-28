@@ -1433,9 +1433,17 @@ and keys), `hideInDevicesTab` (true leaves the device out of the Devices tab of 
 and of the device list on the Remote tab of `app/ui`; the physical remote and the device editor
 still list it), `powerOnSequence`, `powerOffSequence`, and for a Bluetooth device `bdaddr`
 (older name `btHost`), `btAutoReconnect` (default on), `btReconnectDurationSec` (how long the Hub
-tries to connect the host after a command, in seconds; 0 or not set: as long as the activity runs),
-`btReconnectDelaySec`, `btTriggerDeviceId` and `btTriggerCommandName`. The MQTT pulse length is
+tries to connect the host, in seconds; 0 or not set: as long as the activity runs, but at most 120 s
+when the start of the activity or Help (4.11) asks for it, by one of its steps, a Connect step or a key
+included, or at the `Switched` point; a key or command to the device later, Connect included, tries
+again for the time that is set, else without a limit), `btReconnectDelaySec`, `btTriggerDeviceId` and `btTriggerCommandName`. The MQTT pulse length is
 `mqttPulseMs` (milliseconds, default 1000); only `POST /api/device-mqtt-test` also takes `mqttPulse`.
+With `btAutoReconnect` on, the Hub connects the host when an activity that uses the device becomes
+the current one, and after a command to the device. Help, a restart of the activity and asking for
+the running activity again connect a host that is not connected as well. A device with a
+`btTriggerCommandName` waits for that command instead, which may be a step of the start itself; a
+step counts only in an activity that uses the device. A power off during `btReconnectDelaySec` ends the
+wait, and the host is not connected. A command to the device itself connects its host too.
 A Bluetooth host can also carry its own advertised identity (6.2, `hub_btstack` reads it by
 `bdaddr` from `devices.json` before it connects to the host):
 
@@ -4098,7 +4106,10 @@ the active plugin's `remote_definition.pairing`.
 
 Keys go through the Bluetooth remote map (`POST /api/remote-mapping-save`). A `classic:<button>`
 entry takes priority over the shared `<button>` entry (matching `classic_input.scoped_mapping` in
-`GET /api/bt-status`). Button names come from the active plugin's manifest, not the Hub (for
+`GET /api/bt-status`). A `classic:<button>` binding and the `classic:*` passthrough send what a
+shared entry sends (`origin`, `button`, the binding's `value`) and give the same button events
+(10.13). The remote is an input of its own: its keys do not end a key held on the BLE remote. With
+more than one Bluetooth adapter (6.10) the `default` one takes this remote. Button names come from the active plugin's manifest, not the Hub (for
 example, the `ps3-bd-remote` manifest maps `0x5d` to `back` and `0x0e` to `return`). Admin only,
 like `/api/bt-pairing`.
 
@@ -4514,7 +4525,7 @@ one `hub_btstack`, on `hci0`, exactly as before.
 (`/tmp/hub_btstack-usb1.sock`, `/tmp/hub_btstack_status-usb1.json`, `/tmp/bthid_input-usb1`,
 `/tmp/hub-btstack-usb1.log`) and `/data/harmony/bt/<id>/` for the files of `/data/harmony`
 (`btstack_keys.tlv`, `bthid_host_target`, `bt_host_profiles`, `bt_remote_target`,
-`bt_bd_addr.conf`). An instance only reconnects the hosts routed to it, and only the instance
+`bt_bd_addr.conf`, `bt_classic_input`). An instance only reconnects the hosts routed to it, and only the instance
 with the BLE remote looks for it. With more than one adapter the status file (6.1) also has
 `instance`, `hci`, `addr` (the controller's address), `manufacturer` (its company id, `-1` before
 the controller is up) and `roles` (a list), and the replies say whose they are (6.9).
@@ -4535,7 +4546,7 @@ With more:
 
 Plugins keep sending `adv`, `adv_listen` and `bt_page` to `/tmp/hub_btstack.sock` (PLUGINS.md):
 the `default` instance hands each one it does not have the role for to the instance that has it
-(its log says so). `bt_reconnect.sh <target> [duration] [delay] [instance]` takes the instance as
+(its log says so). `bt_reconnect.sh <target> [duration] [delay] [instance] [once]` takes the instance as
 its fourth argument.
 
 `GET /api/bt-status` (6.1) and the `bt_status` event are every instance's status in one object:

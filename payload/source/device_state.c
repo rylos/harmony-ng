@@ -1356,7 +1356,7 @@ static cJSON *entry_json(ds_entry_t *e, long long now, long long wall_ms) {
     if (reported && (e->rep.set & DS_F_INPUT)) cJSON_AddStringToObject(o, "input", e->rep.input);
     else cJSON_AddNullToObject(o, "input");
     if (reported) {
-        /* the display fields: always all nineteen for a reported source, null when not reported */
+        /* the display fields: always all sixteen for a reported source, null when not reported */
         const ds_fields_t *f = &e->rep;
         const ds_media_t *m = e->media;
         if (f->set & DS_F_VOLUME) cJSON_AddNumberToObject(o, "volume", f->volume);

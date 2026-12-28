@@ -713,8 +713,31 @@ static void orch_check_current_known(void) {
     pthread_mutex_unlock(&g_act_lock);
 }
 
-static void orch_config_sink(const hub_event_t *ev, void *user) {
+/* Another activity became the current one: its devices' Bluetooth hosts are connected, as
+ * hub_btstack does itself for the running activity when it starts. A step that sends the Bluetooth
+ * device a command connects its host earlier, but many starts send it none: a box that is always on
+ * or that a smart plug switches on, for example. */
+static char g_bt_act[32]; /* the activity whose hosts were connected last, "" since a transition began (main loop only) */
+static void bt_hosts_connect(const char *act_id);
+
+static void bt_activity_event(const cJSON *payload) {
+    const char *act = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(payload, "activity"));
+    if (!act) return;
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(payload, "busy"))) {
+        /* The event names the activity being left. Links may be closed from here on, so the activity
+         * the Hub ends up in has its hosts connected, the same one too (one that is up is left alone) */
+        g_bt_act[0] = '\0';
+        return;
+    }
+    /* another transition may have begun by the time the event is read: its end has an event too */
+    if (strcmp(act, g_bt_act) == 0 || orch_is_busy()) return;
+    snprintf(g_bt_act, sizeof(g_bt_act), "%s", act);
+    if (strcmp(act, ORCH_POWEROFF_ID) != 0) bt_hosts_connect(act);
+}
+
+static void orch_event_sink(const hub_event_t *ev, void *user) {
     (void)user;
+    if (ev && ev->type == HUB_EV_ACTIVITY_STATE) bt_activity_event(ev->payload);
     if (!ev || ev->type != HUB_EV_CONFIG_CHANGED) return;
     const cJSON *files = cJSON_GetObjectItemCaseSensitive(ev->payload, "files");
     const cJSON *f = NULL;
@@ -750,11 +773,12 @@ int orch_init(void) {
     }
     write_activity_mirror(g_current_act);
     clear_activity_target();
+    snprintf(g_bt_act, sizeof(g_bt_act), "%s", g_current_act); /* its hosts: hub_btstack's own start */
     /* Emits the baseline activity_state event */
     set_state((strcmp(g_current_act, ORCH_POWEROFF_ID) == 0) ? ORCH_STATE_IDLE : ORCH_STATE_RUNNING);
     pthread_mutex_unlock(&g_act_lock);
-    if (hub_events_subscribe(orch_config_sink, NULL) != 0) {
-        fprintf(stderr, "[-] Orch: could not subscribe to configuration changes\n");
+    if (hub_events_subscribe(orch_event_sink, NULL) != 0) {
+        fprintf(stderr, "[-] Orch: could not subscribe to the event bus\n");
     }
     return 0;
 }
@@ -1465,13 +1489,11 @@ static int execute_step(const orch_step_t *step, const step_from_t *from, step_s
                 bt_inst_id_t inst;
                 if (step->device_id[0] && strncmp(step->device_id, "bt_", 3) != 0 &&
                     hw_device_bt_host_inst(step->device_id, addr, sizeof(addr), inst)) {
-                    char cmd[64];
-                    snprintf(cmd, sizeof(cmd), "connect_host %s", addr);
-                    rc = hub_send_btstack_cmd_to(inst, cmd);
+                    rc = hw_bt_connect_command(step->device_id, addr, inst);
                 } else {
                     /* no device: the default host of the adapter with the HID host role */
                     bt_route_role(BT_ROLE_HID_HOST, inst);
-                    rc = hub_send_btstack_cmd_to(inst, "connect_host");
+                    rc = hw_bt_connect_command(NULL, NULL, inst);
                 }
             } else if (strcasecmp(step->command_name, "DISCONNECT") == 0) {
                 /* With a device: close that device's host link (power off, see orchestrator_queue.c) */
@@ -1487,10 +1509,12 @@ static int execute_step(const orch_step_t *step, const step_from_t *from, step_s
                 /* To the host of the step's device. Without it the key went to whichever host
                  * the last key had addressed. */
                 char addr[32] = "";
+                bt_inst_id_t inst;
                 if (!step->device_id[0] || strncmp(step->device_id, "bt_", 3) == 0 ||
-                    !hw_device_bt_host(step->device_id, addr, sizeof(addr))) {
+                    !hw_device_bt_host_inst(step->device_id, addr, sizeof(addr), inst)) {
                     addr[0] = '\0';
                 }
+                if (addr[0]) hw_bt_step_key(step->device_id, addr, inst);
                 char bt_reply[256];
                 rc = run_bt_saved_script("btkeyboard", addr, step->command_name, 50, bt_reply, sizeof(bt_reply));
             }
@@ -2512,6 +2536,22 @@ static struct activity_inventory *acts_load(void) {
 static void acts_free(struct activity_inventory *acts) {
     if (acts) free_activity_inventory(acts);
     free(acts);
+}
+
+int orch_activity_uses(const char *activity_id, const char *device_id) {
+    struct activity_inventory *acts = acts_load();
+    int uses = !acts || act_uses(acts, activity_id, device_id);
+    acts_free(acts);
+    return uses;
+}
+
+static void bt_hosts_connect(const char *act_id) {
+    struct activity_inventory *acts = acts_load();
+    for (int i = 0; acts && i < acts->count; i++) {
+        const struct activity_item *a = &acts->items[i];
+        for (int d = 0; strcmp(a->id, act_id) == 0 && d < a->device_count; d++) hw_device_bt_connect(a->device_ids[d]);
+    }
+    acts_free(acts);
 }
 
 static void if_start_drop(void) {

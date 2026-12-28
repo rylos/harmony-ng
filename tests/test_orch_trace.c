@@ -175,6 +175,16 @@ int hw_device_command_send_ref(const char *target, int match_mode, const char *c
 }
 
 int hw_device_bt_disconnect(const char *device_id) { TRACE("bt disconnect %s", device_id); return 0; }
+void hw_bt_step_key(const char *device_id, const char *addr, const char *inst) {
+    (void)inst;
+    TRACE("bt step key %s %s", device_id, addr);
+}
+int hw_bt_connect_command(const char *device_id, const char *addr, const char *inst) {
+    (void)inst;
+    TRACE("bt connect %s %s", device_id ? device_id : "-", addr ? addr : "-");
+    return 0;
+}
+int hw_device_bt_connect(const char *device_id) { (void)device_id; return -1; }
 
 int __wrap_run_bt_saved_script(const char *type, const char *bdaddr, const char *script, int gap_ms, char *out, size_t outlen) {
     TRACE("bt %s %s to %s %s", type, script, bdaddr, source());

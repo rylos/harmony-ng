@@ -2383,7 +2383,8 @@ const es: Catalog = {
       'Inicie el emparejamiento y, en la TV o el reproductor, busque dispositivos Bluetooth y elija el nombre de arriba. Una vez emparejado, el host queda enlazado con este dispositivo.',
     bt_reconnect: 'Reconexión',
     bt_auto_reconnect: 'Reconectar solo',
-    bt_auto_reconnect_detail: 'El Hub vuelve a conectarse al host cuando un comando lo despierta.',
+    bt_auto_reconnect_detail:
+      'El Hub se conecta al host cuando se inicia una actividad con este dispositivo y cuando se le envía una tecla.',
     bt_identity: 'Identidad anunciada',
     bt_identity_help:
       'Lo que el Hub presenta al host cuando se conecta como teclado: su nombre Bluetooth y los identificadores de fabricante y producto de su registro SDP Device ID. Deje un campo vacío para el valor predeterminado del Hub. Cámbielos antes de emparejar o conectar un host al dispositivo.',
@@ -2398,14 +2399,15 @@ const es: Catalog = {
       'Un ID de fabricante o producto tiene de 1 a 4 dígitos hexadecimales, por ejemplo 0x000D.',
     bt_trigger: 'Reconectar tras',
     bt_trigger_hint:
-      'El comando que despierta al host, como el PowerOn del enchufe inteligente al que está conectado.',
-    bt_trigger_any: 'Cualquier tecla enviada a este dispositivo',
+      'El comando que despierta al host, como el PowerOn del enchufe inteligente al que está conectado. El Hub lo espera entonces en lugar del inicio de la actividad.',
+    bt_trigger_any: 'El inicio de la actividad o cualquier tecla enviada a este dispositivo',
     bt_trigger_any_device: '{command} en cualquier dispositivo',
     bt_delay: 'Espera antes de reconectar (s)',
     bt_delay_hint:
-      'Tras el comando de arriba. Una tecla enviada al dispositivo reconecta enseguida.',
+      'Tras el comando de arriba. El inicio de la actividad y una tecla enviada al dispositivo conectan enseguida.',
     bt_duration: 'Seguir intentando durante (s)',
-    bt_duration_hint: '0: mientras la actividad esté en marcha.',
+    bt_duration_hint:
+      '0: mientras la actividad esté en marcha, pero como máximo 120 s para la conexión al inicio de la actividad.',
     calibrate: 'Medir el retardo',
     calibrate_intro:
       'Apague el dispositivo e inicie: el Hub envía el comando de abajo y mide cuánto tarda el host en conectarse.',

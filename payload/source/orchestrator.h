@@ -271,6 +271,8 @@ int orch_input_position(const char *id, const char *set, char current[64]);
 /* Current activity ID string ("-1" = PowerOff): a per-thread copy, valid until the same
  * thread calls again */
 const char *orch_get_current_activity(void);
+/* 1: the activity has the device, or the activities cannot be read; else 0 */
+int orch_activity_uses(const char *activity_id, const char *device_id);
 
 /* Get current state enum */
 orch_state_t orch_get_state(void);

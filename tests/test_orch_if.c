@@ -188,6 +188,9 @@ int hw_device_command_send_ref(const char *target, int match_mode, const char *c
 }
 
 int hw_device_bt_disconnect(const char *device_id) { (void)device_id; return 0; }
+void hw_bt_step_key(const char *device_id, const char *addr, const char *inst) { (void)device_id; (void)addr; (void)inst; }
+int hw_bt_connect_command(const char *device_id, const char *addr, const char *inst) { (void)device_id; (void)addr; (void)inst; return 0; }
+int hw_device_bt_connect(const char *device_id) { (void)device_id; return -1; }
 int hw_ir_cancel(uint8_t ports) { (void)ports; return 0; }
 void hw_ir_hold_next_press_for(uint32_t hold_ms) { (void)hold_ms; }
 uint32_t hw_last_send_wait_ms(void) { return 0; }

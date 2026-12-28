@@ -2425,7 +2425,7 @@ const de: Catalog = {
     bt_reconnect: 'Neu verbinden',
     bt_auto_reconnect: 'Selbst neu verbinden',
     bt_auto_reconnect_detail:
-      'Der Hub verbindet sich wieder mit dem Host, wenn ein Befehl ihn weckt.',
+      'Der Hub verbindet sich mit dem Host, wenn eine Aktivität mit diesem Gerät startet und wenn eine Taste an das Gerät gesendet wird.',
     bt_identity: 'Angezeigte Identität',
     bt_identity_help:
       'Was der Hub dem Host zeigt, wenn er sich als Tastatur verbindet: sein Bluetooth-Name sowie Hersteller- und Produkt-ID seines SDP-Device-ID-Eintrags. Lassen Sie ein Feld leer für die Voreinstellung des Hubs. Ändern Sie sie, bevor Sie einen Host mit dem Gerät koppeln oder verbinden.',
@@ -2438,13 +2438,15 @@ const de: Catalog = {
     bt_id_invalid: 'Eine Hersteller- oder Produkt-ID hat 1 bis 4 Hexadezimalziffern, etwa 0x000D.',
     bt_trigger: 'Neu verbinden nach',
     bt_trigger_hint:
-      'Der Befehl, der den Host weckt, etwa PowerOn der smarten Steckdose, an der er hängt.',
-    bt_trigger_any: 'Jede an dieses Gerät gesendete Taste',
+      'Der Befehl, der den Host weckt, etwa PowerOn der smarten Steckdose, an der er hängt. Der Hub wartet dann auf ihn statt auf den Start der Aktivität.',
+    bt_trigger_any: 'Start der Aktivität oder jede an dieses Gerät gesendete Taste',
     bt_trigger_any_device: '{command} auf einem beliebigen Gerät',
     bt_delay: 'Warten vor dem Verbinden (s)',
-    bt_delay_hint: 'Nach dem Befehl oben. Eine an das Gerät gesendete Taste verbindet sofort.',
+    bt_delay_hint:
+      'Nach dem Befehl oben. Der Start der Aktivität und eine an das Gerät gesendete Taste verbinden sofort.',
     bt_duration: 'Versuchen für (s)',
-    bt_duration_hint: '0: solange die Aktivität läuft.',
+    bt_duration_hint:
+      '0: solange die Aktivität läuft, beim Verbinden zum Start der Aktivität aber höchstens 120 s.',
     calibrate: 'Verzögerung messen',
     calibrate_intro:
       'Schalten Sie das Gerät aus und starten Sie: Der Hub sendet den Befehl unten und misst, wie lange der Host zum Verbinden braucht.',
