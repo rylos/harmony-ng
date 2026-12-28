@@ -1339,6 +1339,19 @@ int main(void) {
         assert(strcmp(kw, "switch") == 0);
         printf("[+] Only the console gets the Switch art\n");
 
+        /* "ff" is Fast Forward as a word only: "Game Mode Off" has no icon (#1273) */
+        static const char *const ff[] = { "FF", "TV FF", "FF 2x", "ff_key", "FF-Btn", "Skip:FF", "FF1", "FFW", "Tape FFW",
+                                          "FFwd", "FastForward", "Fast Forward", "SkipFwd", "FForward" };
+        static const char *const no_ff[] = { "Game Mode Off", "Off", "Effect", "Coffee", "Shuffle", "Buffer" };
+        for (size_t i = 0; i < sizeof(ff) / sizeof(ff[0]); i++) {
+            assert(resolve_button_icon(NULL, ff[i], other, sizeof(other)));
+            assert(strcmp(other, "/opt/luadraws/appscommon/asset/commands/76.png") == 0);
+        }
+        for (size_t i = 0; i < sizeof(no_ff) / sizeof(no_ff[0]); i++)
+            assert(!resolve_button_icon(NULL, no_ff[i], other, sizeof(other)));
+        assert(resolve_button_icon(NULL, "Power Off", other, sizeof(other)) && strstr(other, "/116.png"));
+        printf("[+] Only fast forward commands get the Fast Forward icon\n");
+
         FILE *bad_icon = fopen("/data/assets/custom/activity_broken.png", "wb");
         assert(bad_icon);
         fputs("not a PNG", bad_icon);

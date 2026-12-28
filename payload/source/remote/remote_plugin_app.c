@@ -72,6 +72,7 @@ static struct {
     uint64_t started_ms, last_msg_ms, paused_ms, stop_ms, space_ms;
     uint16_t *canvas;             /* HNG_CANVAS_BUFFERS images, shared with the app */
     int ready;                    /* the buffer the app finished last, -1 none */
+    bool ready_sent;              /* HNG_UI_FRAME_DONE sent for ready */
     bool hello;
 } s_app = { .fd = -1, .ready = -1 };
 
@@ -268,11 +269,13 @@ void remote_plugin_app_forget(const char *id) {
     }
 }
 
-static void send_ui(const uint8_t *msg, size_t len) {
-    if (s_app.fd < 0) return;
+/* True when the message is in the app's queue */
+static bool send_ui(const uint8_t *msg, size_t len) {
+    if (s_app.fd < 0) return false;
     /* never wait on the app: a full queue drops the message */
-    if (send(s_app.fd, msg, len, MSG_DONTWAIT | MSG_NOSIGNAL) < 0 && errno != EAGAIN)
-        printf("[-] Remote app %s: send failed (%s)\n", s_app.id, strerror(errno));
+    if (send(s_app.fd, msg, len, MSG_DONTWAIT | MSG_NOSIGNAL) >= 0) return true;
+    if (errno != EAGAIN) printf("[-] Remote app %s: send failed (%s)\n", s_app.id, strerror(errno));
+    return false;
 }
 
 static void send_ui_type(uint8_t type) { send_ui(&type, 1); }
@@ -468,6 +471,7 @@ static void canvas_free_locked(void) {
     if (s_app.canvas) munmap(s_app.canvas, HNG_CANVAS_BYTES);
     s_app.canvas = NULL;
     s_app.ready = -1;
+    s_app.ready_sent = false;
     rview_clear();
 }
 
@@ -577,6 +581,7 @@ static int launch_locked(const char *id, int entry, const char *args) {
     s_app.failed = false;
     s_app.hello = false;
     s_app.ready = -1;
+    s_app.ready_sent = false;
     rview_clear();
     s_app.started_ms = s_app.last_msg_ms = get_monotonic_ms();
     memset(s_keys_taken, 0, sizeof(s_keys_taken));
@@ -655,19 +660,20 @@ static unsigned key_class(int code) {
     switch (code) {
         case 103: case 108: case 105: case 106: return RPKG_KEY_DPAD;
         case 28: case 352: return RPKG_KEY_OK;
-        case 158: case 174: return RPKG_KEY_BACK;
+        case 158: case 174: case 412: return RPKG_KEY_BACK;
         case 2: case 3: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11:
         case 512: case 513: case 514: case 515: case 516: case 517: case 518: case 519: case 520: case 521:
             return RPKG_KEY_DIGITS;
         case 207: case 119: case 164: case 167: case 159: case 168: case 128: case 163: case 165:
             return RPKG_KEY_MEDIA;
         case 398: case 399: case 400: case 401: return RPKG_KEY_COLOURS;
-        case 402: case 403: case 412: case 104: case 109: return RPKG_KEY_CHANNEL;
+        case 402: case 403: case 104: case 109: return RPKG_KEY_CHANNEL;
         default: return 0;
     }
 }
 
 static void send_key_locked(int code, int value) {
+    if (code == 412) code = 158; /* the remotes' Back button: apps know KEY_BACK */
     uint16_t rf = linux_to_harmony_rf_key(code);
     uint8_t k[6] = { HNG_UI_KEY, (uint8_t)value, (uint8_t)(code & 0xFF), (uint8_t)(code >> 8),
                      (uint8_t)(rf & 0xFF), (uint8_t)(rf >> 8) };
@@ -768,8 +774,10 @@ void remote_plugin_app_draw(void) {
     } else if (s_app.canvas && s_app.ready >= 0) {
         const uint16_t *src = s_app.canvas + (size_t)s_app.ready * HNG_SCREEN_W * HNG_SCREEN_H;
         memcpy(g_backbuffer, src, sizeof(uint16_t) * HNG_SCREEN_W * HNG_SCREEN_H);
-        uint8_t done[2] = { HNG_UI_FRAME_DONE, (uint8_t)s_app.ready };
-        send_ui(done, sizeof(done));
+        if (!s_app.ready_sent) {
+            uint8_t done[2] = { HNG_UI_FRAME_DONE, (uint8_t)s_app.ready };
+            s_app.ready_sent = send_ui(done, sizeof(done));
+        }
     } else {
         /* no frame or view yet (starting): the app's name on a plain screen */
         fb_fill_rect(0, 0, FB_WIDTH, FB_HEIGHT, RGB_BG);
@@ -917,7 +925,12 @@ static void read_app_locked(void) {
                 break;
             case HNG_APP_FRAME:
                 if (n >= 2 && msg[1] < HNG_CANVAS_BUFFERS && s_app.canvas) {
+                    if (s_app.ready >= 0 && s_app.ready != msg[1] && !s_app.ready_sent) {
+                        uint8_t done[2] = { HNG_UI_FRAME_DONE, (uint8_t)s_app.ready };
+                        send_ui(done, sizeof(done));
+                    }
                     s_app.ready = msg[1];
+                    s_app.ready_sent = false;
                     if (s_app.foreground && !s_app.paused) g_screen_dirty = true;
                 }
                 break;

@@ -480,6 +480,8 @@ void rf_slot_forget(uint8_t slot) {
     v->config_version = 0;
     v->caps = 0;
     v->caps9 = 0;
+    v->plugin_api = 0;
+    v->theme_api = 0;
     v->libc = RF_LIBC_NONE;
     v->shared_refused = 0;
     v->last_report_ms = 0;
@@ -1319,7 +1321,7 @@ int rf_state_version_json(int slot, char *buf, size_t len) {
     const remote_version_t *v = &g_remote_versions[slot - 1];
     const paired_remote_t *p = &g_paired_remotes[slot - 1];
     int n;
-    char extra[128] = "";
+    char extra[192] = "";
     if (v->remote_id[0]) snprintf(extra, sizeof(extra), ",\"remote_id\":\"%s\"", v->remote_id);
     if (v->skin) {
         size_t el = strlen(extra);
@@ -1328,6 +1330,14 @@ int rf_state_version_json(int slot, char *buf, size_t len) {
     if (v->caps9) {
         size_t el = strlen(extra);
         snprintf(extra + el, sizeof(extra) - el, ",\"caps9\":%u", (unsigned)v->caps9);
+    }
+    if (v->plugin_api) {
+        size_t el = strlen(extra);
+        snprintf(extra + el, sizeof(extra) - el, ",\"plugin_api\":%u", (unsigned)v->plugin_api);
+    }
+    if (v->theme_api) {
+        size_t el = strlen(extra);
+        snprintf(extra + el, sizeof(extra) - el, ",\"theme_api\":%u", (unsigned)v->theme_api);
     }
     char sent[56] = "";
     if (v->ota_sent[0]) snprintf(sent, sizeof(sent), ",\"ota_sent\":\"%s\"", v->ota_sent);
@@ -1436,6 +1446,8 @@ void rf_state_load_version_file(int slot) {
             cJSON *jcv = cJSON_GetObjectItem(vroot, "config_version");
             cJSON *jcaps = cJSON_GetObjectItem(vroot, "caps");
             cJSON *jcaps9 = cJSON_GetObjectItem(vroot, "caps9");
+            cJSON *jplugin_api = cJSON_GetObjectItem(vroot, "plugin_api");
+            cJSON *jtheme_api = cJSON_GetObjectItem(vroot, "theme_api");
             cJSON *jid = cJSON_GetObjectItem(vroot, "remote_id");
             cJSON *jskin = cJSON_GetObjectItem(vroot, "skin");
             cJSON *jaddr = cJSON_GetObjectItem(vroot, "rf_address");
@@ -1445,6 +1457,8 @@ void rf_state_load_version_file(int slot) {
             if (cJSON_IsNumber(jskin) && jskin->valueint > 0 && jskin->valueint < 256) v->skin = (uint8_t)jskin->valueint;
             if (cJSON_IsNumber(jcaps) && jcaps->valuedouble >= 0 && jcaps->valuedouble <= 0xFFFFFF) v->caps = (uint32_t)jcaps->valuedouble;
             if (cJSON_IsNumber(jcaps9) && jcaps9->valueint >= 0 && jcaps9->valueint < 256) v->caps9 = (uint8_t)jcaps9->valueint;
+            if (cJSON_IsNumber(jplugin_api) && jplugin_api->valueint >= 0 && jplugin_api->valueint < 256) v->plugin_api = (uint8_t)jplugin_api->valueint;
+            if (cJSON_IsNumber(jtheme_api) && jtheme_api->valueint >= 0 && jtheme_api->valueint < 256) v->theme_api = (uint8_t)jtheme_api->valueint;
             if (jv && cJSON_IsString(jv) && jv->valuestring) snprintf(v->sw_version, sizeof(v->sw_version), "%s", jv->valuestring);
             if (jcv && cJSON_IsNumber(jcv)) v->config_version = (uint8_t)jcv->valueint;
             if (jid && cJSON_IsString(jid) && jid->valuestring) snprintf(v->remote_id, sizeof(v->remote_id), "%s", jid->valuestring);

@@ -401,7 +401,7 @@ static bool app_platform_ok(const rpkg_manifest_t *m, const slot_info_t *si, cha
     uint8_t v[3];
     if (rpkg_parse_version(m->libc, v) == 0 && v[0] == 1 && v[1] == 0 && si->libc && v[2] == si->libc) return true;
     snprintf(err, err_sz, "built against uClibc-ng %s; the remote has %s", m->libc,
-             si->libc ? "another version" : "no shared C library (build it static)");
+             si->libc ? "another version" : "not reported a shared C library since the Hub started, or has none (a static app needs none)");
     return false;
 }
 
@@ -529,7 +529,7 @@ int remote_plugins_install_file(int slot, const char *tar_path, const char *want
     }
     if (m.type == RF_PLUGIN_TYPE_THEME && si.theme_api < m.theme_api) {
         snprintf(err, err_sz, si.theme_api ? "the remote's firmware is too old for this theme: update the remote"
-                                           : "themes need a Linux 6.18 remote with a current remote_ui");
+                                           : "themes need a Linux 6.18 remote with a current remote_ui (or the remote has not reported its capabilities yet)");
         status = 409;
         goto out;
     }
@@ -541,7 +541,7 @@ int remote_plugins_install_file(int slot, const char *tar_path, const char *want
         }
         if (si.plugin_api < m.api) {
             snprintf(err, err_sz, si.plugin_api ? "the remote's firmware is too old for this app: update the remote"
-                                                : "apps need a Linux 6.18 remote with a current remote_ui");
+                                                : "apps need a Linux 6.18 remote with a current remote_ui (or the remote has not reported its capabilities yet)");
             status = 409;
             goto out;
         }
@@ -757,7 +757,7 @@ int http_api_remote_plugins_handle(int client_fd, const char *method, const char
         cJSON_AddBoolToObject(r, "themes", si.theme_api > 0);
         cJSON_AddBoolToObject(r, "apps", si.plugin_api > 0);
         if (!si.theme_api)
-            cJSON_AddStringToObject(r, "reason", "Remote plugins need a Linux 6.18 remote with a current remote_ui");
+            cJSON_AddStringToObject(r, "reason", "Remote plugins need a Linux 6.18 remote with a current remote_ui (or the remote has not reported its capabilities yet)");
         char key[40];
         record_key(slot, &si, key, sizeof(key));
         pthread_mutex_lock(&s_rec_lock);

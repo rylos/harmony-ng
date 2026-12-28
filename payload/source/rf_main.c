@@ -420,6 +420,8 @@ static void handle_rf_frame_body(const rf_frame_t *f) {
             /* [5] and [7]: 0 from older remotes ([6] is the C library, not a capability) */
             uint32_t caps = (uint32_t)f->payload[4] | ((uint32_t)f->payload[5] << 8) | ((uint32_t)f->payload[7] << 16);
             uint8_t caps9 = f->payload[9]; /* [9]: RF_CAP9_*, 0 from older remotes */
+            uint8_t plugin_api = f->payload[10];
+            uint8_t theme_api = f->payload[11];
             int idx = slot - 1;
             char new_ver[sizeof(g_remote_versions[idx].sw_version)];
             snprintf(new_ver, sizeof(new_ver), "%u.%u.%u", maj, min, pat);
@@ -428,7 +430,9 @@ static void handle_rf_frame_body(const rf_frame_t *f) {
             bool ver_changed = strcmp(g_remote_versions[idx].sw_version, new_ver) != 0 ||
                                g_remote_versions[idx].config_version != cfg_ver ||
                                g_remote_versions[idx].caps != caps ||
-                               g_remote_versions[idx].caps9 != caps9;
+                               g_remote_versions[idx].caps9 != caps9 ||
+                               g_remote_versions[idx].plugin_api != plugin_api ||
+                               g_remote_versions[idx].theme_api != theme_api;
             /* The push depends on the caps (Warmup steps, Help keys) and on some bits of the second byte: a remote whose caps changed
                (an update, or init.sh falling back to remote_ui.bak) keeps a list built for the old
                ones. A new config version makes it ask for the push. Not for a remote not heard

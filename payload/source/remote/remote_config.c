@@ -474,7 +474,8 @@ bool resolve_button_icon(const char *icon_key, const char *label, char *out_path
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/commands/106.png");
     } else if (strstr(low, "stop")) {
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/footer/close.png");
-    } else if (strstr(low, "ff") || strstr(low, "fastforward") || strstr(low, "fwd")) {
+    } else if (rf_has_word(low, "ff") || rf_has_word(low, "ffw") || strstr(low, "fforward") || strstr(low, "fwd") ||
+               strstr(low, "fastforward") || strstr(low, "fast forward")) {
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/commands/76.png");
     } else if (strstr(low, "rew") || strstr(low, "rewind")) {
         snprintf(out_path, max_len, "/opt/luadraws/appscommon/asset/commands/131.png");

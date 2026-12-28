@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -49,6 +50,7 @@
 #include "remote_plugin.h"
 #include "remote_plugin_app.h"
 #include "remote_state.h"
+#include "remote_fb.h"
 #include "remote_ui.h"
 
 #ifndef TEST_ROOT
@@ -279,6 +281,16 @@ static int app_main(void) {
             send(HNG_APP_FD, bye, 2, MSG_NOSIGNAL);
             return 0;
         }
+        if (args && strcmp(args, "frames") == 0 && m[0] == HNG_UI_TOUCH && m[1] == HNG_TOUCH_DOWN) {
+            /* the touch's x: the buffer to draw in and present, without waiting for HNG_UI_FRAME_DONE */
+            static uint16_t *px;
+            if (!px) px = mmap(NULL, HNG_CANVAS_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, HNG_CANVAS_FD, 0);
+            if (px != MAP_FAILED && m[2] < HNG_CANVAS_BUFFERS) {
+                px[(size_t)m[2] * HNG_SCREEN_W * HNG_SCREEN_H] = (uint16_t)(0x100 + m[2]);
+                uint8_t f[2] = { HNG_APP_FRAME, m[2] };
+                send(HNG_APP_FD, f, 2, MSG_NOSIGNAL);
+            }
+        }
         if (page && m[0] == HNG_UI_KEY && m[1] == HNG_KEY_PRESS && (m[2] == KEY_RIGHT || m[2] == KEY_LEFT)) {
             uint8_t bye[2] = { HNG_APP_EXIT, m[2] == KEY_RIGHT ? HNG_EXIT_NEXT : HNG_EXIT_BACK };
             send(HNG_APP_FD, bye, 2, MSG_NOSIGNAL);
@@ -370,6 +382,57 @@ static uid_t s_child_uid_seen(void) {
     int ok = fscanf(f, "%u", &u);
     fclose(f);
     return ok == 1 ? (uid_t)u : (uid_t)-1;
+}
+
+/* ---------------------------------------------------------------- canvas frames */
+
+/* All the app sent so far is read, and all it got is in its log: the key comes after it */
+static void settle(void) {
+    static int n;
+    char want[32];
+    int code = n++ % 2 ? KEY_LEFT : KEY_UP;
+    snprintf(want, sizeof(want), "msg 82 00 %02x", code);
+    for (int v = HNG_KEY_PRESS; v >= HNG_KEY_RELEASE; v--) remote_plugin_app_key(code, v);
+    RUN_UNTIL(has(want), 2000);
+    RUN_UNTIL(false, 100);
+}
+
+/* Two frames before the next draw (#1256): every buffer comes back, once */
+static void test_frames(void) {
+    clear_events();
+    CHECK(remote_plugin_app_launch("game", 0, "frames", true) == 0, "an app that presents without waiting starts");
+    RUN_UNTIL(has("msg 81"), 3000);
+    remote_plugin_app_touch(HNG_TOUCH_DOWN, 0, 0);
+    remote_plugin_app_touch(HNG_TOUCH_DOWN, 1, 0);
+    settle();
+    CHECK(has("msg 88 00") && !has("msg 88 01"), "a frame replaced before it was drawn: its buffer comes back, the new one's not yet");
+    clear_events();
+    remote_plugin_app_draw();
+    settle();
+    CHECK(g_backbuffer[0] == 0x101 && has("msg 88 01") && !has("msg 88 00"), "the newest frame is drawn, then its buffer comes back");
+    clear_events();
+    remote_plugin_app_draw();
+    settle();
+    CHECK(!has("msg 88"), "the same frame drawn again gives nothing back twice");
+    clear_events();
+    remote_plugin_app_touch(HNG_TOUCH_DOWN, 0, 0);
+    settle();
+    CHECK(!has("msg 88"), "the next frame: nothing comes back before it is drawn");
+    remote_plugin_app_draw();
+    settle();
+    CHECK(g_backbuffer[0] == 0x100 && has("msg 88 00") && !has("msg 88 01"), "and only its buffer after");
+    clear_events();
+    remote_plugin_app_touch(HNG_TOUCH_DOWN, 0, 0);
+    remote_plugin_app_touch(HNG_TOUCH_DOWN, 0, 0);
+    settle();
+    CHECK(!has("msg 88"), "the same buffer presented twice: not given back before it is drawn");
+    remote_plugin_app_draw();
+    settle();
+    CHECK(has("msg 88 00"), "and given back after");
+    CHECK(remote_plugin_app_stop_id("game") == 0, "stopped");
+    RUN_UNTIL(!remote_plugin_app_running("game"), 4000);
+    clear_events();
+    s_nsent = 0;
 }
 
 /* ---------------------------------------------------------------- the app page */
@@ -618,6 +681,15 @@ int main(void) {
     CHECK(last_state("game") == RF_APP_STATE_STOPPED, "stopped is reported");
     CHECK(remote_plugin_app_key(KEY_BACK, HNG_KEY_RELEASE), "the release of that Back is not sent to the Hub");
 
+    /* the remotes' Back button sends KEY_PREVIOUS (412): it leaves too, also an app with the channel keys */
+    manifest("\"dpad\",\"channel\"");
+    clear_events();
+    CHECK(remote_plugin_app_launch("game", 0, NULL, true) == 0, "it starts with the channel keys");
+    RUN_UNTIL(has("msg 81"), 3000);
+    CHECK(remote_plugin_app_key(KEY_PREVIOUS, HNG_KEY_PRESS) && !remote_plugin_app_foreground(), "412 is Back: it leaves the app");
+    RUN_UNTIL(!remote_plugin_app_running("game"), 4000);
+    CHECK(remote_plugin_app_key(KEY_PREVIOUS, HNG_KEY_RELEASE), "its release is not sent to the Hub");
+
     /* touch with the touch class; stop from the Hub */
     manifest("\"dpad\",\"back\",\"touch\"");
     clear_events();
@@ -629,6 +701,11 @@ int main(void) {
     CHECK(remote_plugin_app_touch(HNG_TOUCH_DOWN, 300, 200), "a touch");
     RUN_UNTIL(has("msg 83"), 2000);
     CHECK(has("msg 82 01 9e 00") && has("msg 83 01 2c 01 c8 00"), "Back (158) and the touch at 300, 200 reach it");
+    clear_events();
+    CHECK(remote_plugin_app_key(KEY_PREVIOUS, HNG_KEY_PRESS) && remote_plugin_app_key(KEY_PREVIOUS, HNG_KEY_RELEASE) &&
+          remote_plugin_app_foreground(), "412 is Back for it too");
+    RUN_UNTIL(has("msg 82 00"), 2000);
+    CHECK(has("msg 82 01 9e 00") && has("msg 82 00 9e 00"), "sent as KEY_BACK (158), the code apps know");
     s_nsent = 0;
     CHECK(remote_plugin_app_stop_id("other") == RF_PLUGIN_ERR_NOT_FOUND, "stopping another id: not found");
     CHECK(remote_plugin_app_stop_id("game") == 0, "the Hub stops it");
@@ -646,6 +723,7 @@ int main(void) {
     RUN_UNTIL(!remote_plugin_app_running("game"), 4000);
     CHECK(!remote_plugin_app_running("game") && last_state("game") == RF_APP_STATE_STOPPED, "it is stopped, not crashed");
 
+    test_frames();
     test_page();
 
     /* a child that left the app's process group ends with the app */
