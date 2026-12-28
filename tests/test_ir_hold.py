@@ -749,6 +749,19 @@ def test_quick_presses(hub, tx, keys):
           "RC5 Toggle: the other toggle bit does not wait (%s, %s ms after the press)"
           % (["None" if v is None else "0x%04X" % v for v in vals], ["%.0f" % x for x in late]))
 
+    # repeatPerHold: the press (one bit), a step (the other), and a press while the step is on air
+    # (the first bit again): the last signal is the step's, not the press's
+    time.sleep(0.4)
+    tx.mark()
+    keys.play([(0, "press", "Rc5", AMP_STEP), (600, "hold", "Rc5", AMP_STEP), (640, "release", "Rc5", AMP_STEP),
+               (660, "press", "Rc5", AMP_STEP), (700, "release", "Rc5", AMP_STEP)])
+    fr = tx.wait_quiet()
+    vals, gaps = [rc5_value(f) for f in fr], silences_ms(fr)
+    at = next((i for i in range(1, len(vals)) if vals[i] != vals[0]), 0)
+    check(at and at + 1 < len(vals) and vals[at + 1] == vals[0] and gaps[at] < 30,
+          "RC5 Toggle with repeatPerHold: a press after a step with the other bit does not wait (%s, %s)"
+          % (["None" if v is None else "0x%04X" % v for v in vals], ["%.0f" % g for g in gaps]))
+
 
 def log_text(log_path):
     with open(log_path, "rb") as f:
