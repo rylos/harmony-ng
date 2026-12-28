@@ -1009,4 +1009,118 @@ describe('DeviceSettingsScreen, Bluetooth', () => {
       btTriggerCommandName: 'PowerOn',
     });
   });
+
+  describe('linked devices (docs/API.md 3.12)', () => {
+    const hub = snapshotWith('linked_devices');
+    const links = () => screen.findByRole('region', { name: 'Linked devices' });
+    const names = (section: HTMLElement) =>
+      within(section)
+        .queryAllByRole('button', { name: /^Remove / })
+        .map((button) => button.getAttribute('aria-labelledby')!)
+        .map((ids) => ids.split(' ').map((id) => document.getElementById(id)!.textContent!.trim()))
+        .map(([, name]) => name);
+    const other = (id: string) => inventoryFixture.devices.find((device) => device.id === id)!;
+    const saved = (http: ReturnType<typeof setup>['http']) =>
+      http.post.mock.calls.filter(([path]) => path === '/api/device-save').map(([, body]) => body);
+
+    it('are not offered by a Hub without them', async () => {
+      setup('2001', undefined, undefined, [], snapshotWith());
+      await screen.findByRole('textbox', { name: 'Name' });
+      expect(screen.queryByRole('region', { name: 'Linked devices' })).toBeNull();
+    });
+
+    it('are ticked in a sheet that leaves out the device itself, and saved as the whole list', async () => {
+      const { http } = setup(
+        '2001',
+        undefined,
+        (device) => ({ ...device, linkedDevices: ['2002'] }),
+        [],
+        hub,
+      );
+      const section = await links();
+      expect(names(section)).toEqual([other('2002').name]);
+
+      await userEvent.click(within(section).getByRole('button', { name: 'Link a device' }));
+      const sheet = await screen.findByRole('dialog');
+      expect(within(sheet).queryByRole('checkbox', { name: other('2001').name })).toBeNull();
+      expect(within(sheet).getByRole('checkbox', { name: other('2002').name })).toBeChecked();
+      await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Streamer' }));
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+      expect(names(section)).toEqual([other('2002').name, 'Streamer']);
+
+      await userEvent.click(save());
+      await waitFor(() =>
+        expect(saved(http)).toEqual([{ deviceId: '2001', linkedDevices: ['2002', '2006'] }]),
+      );
+    });
+
+    it('removes the last link with an empty list, and a sheet closed without Done changes nothing', async () => {
+      const { http } = setup(
+        '2001',
+        undefined,
+        (device) => ({ ...device, linkedDevices: ['2006'] }),
+        [],
+        hub,
+      );
+      const section = await links();
+      await userEvent.click(within(section).getByRole('button', { name: 'Link a device' }));
+      const sheet = await screen.findByRole('dialog');
+      await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Streamer' }));
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+      expect(names(section)).toEqual(['Streamer']);
+      expect(save()).toBeDisabled();
+
+      await userEvent.click(within(section).getByRole('button', { name: 'Remove Streamer' }));
+      expect(names(section)).toEqual([]);
+      await userEvent.click(save());
+      await waitFor(() => expect(saved(http)).toEqual([{ deviceId: '2001', linkedDevices: [] }]));
+    });
+
+    it('has nothing to save when a device is unticked and ticked again', async () => {
+      setup(
+        '2001',
+        undefined,
+        (device) => ({ ...device, linkedDevices: ['2006', '2002'] }),
+        [],
+        hub,
+      );
+      const section = await links();
+      await userEvent.click(within(section).getByRole('button', { name: 'Link a device' }));
+      const sheet = await screen.findByRole('dialog');
+      const box = within(sheet).getByRole('checkbox', { name: other('2002').name });
+      await userEvent.click(box);
+      await userEvent.click(box);
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+      expect(names(section)).toEqual([other('2002').name, 'Streamer']);
+      expect(save()).toBeDisabled();
+    });
+
+    it('stops at 16 links, on this device and on the other one', async () => {
+      const many: Device[] = Array.from({ length: 17 }, (_, i) => ({
+        id: String(3001 + i),
+        name: `Extra ${i + 1}`,
+        type: 'IR',
+        commands: [],
+      }));
+      const ids = many.map((device) => device.id);
+      many[16].linkedDevices = [...ids.slice(0, 15), '2002'];
+      setup(
+        '2001',
+        undefined,
+        (device) => ({ ...device, linkedDevices: ids.slice(0, 15) }),
+        many,
+        hub,
+      );
+      await userEvent.click(within(await links()).getByRole('button', { name: 'Link a device' }));
+      const sheet = await screen.findByRole('dialog');
+      const box = (name: string) => within(sheet).getByRole('checkbox', { name });
+      expect(box('Extra 17')).toBeDisabled();
+      expect(box('Streamer')).toBeEnabled();
+      await userEvent.click(box('Extra 16'));
+      expect(box('Streamer')).toBeDisabled();
+      expect(box('Extra 16')).toBeEnabled();
+      await userEvent.click(box('Extra 1'));
+      expect(box('Streamer')).toBeEnabled();
+    });
+  });
 });

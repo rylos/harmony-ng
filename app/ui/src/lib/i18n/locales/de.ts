@@ -2292,6 +2292,14 @@ const de: Catalog = {
     command_missing: 'Das Gerät hat keinen Befehl mit diesem Namen.',
     invalid: 'Korrigieren Sie zuerst die Eingänge.',
   },
+  device_links: {
+    title: 'Verknüpfte Geräte',
+    help: 'Verknüpfe Geräte, die zusammenarbeiten, etwa einen Fernseher und seine Soundbar. Ihre Plugins können dann den Zustand des jeweils anderen nutzen. Eine Verknüpfung schaltet nie ein Gerät ein oder aus.',
+    add: 'Gerät verknüpfen',
+    remove: 'Entfernen',
+    pick_title: 'Mit {name} verknüpfen',
+    none: 'Es gibt kein anderes Gerät.',
+  },
   device_settings: {
     details: 'Details',
     name: 'Name',
@@ -4077,6 +4085,7 @@ const de: Catalog = {
     permissions_title: '{name} darf Folgendes verwenden:',
     permissions_sensitive:
       'Einige davon reichen über die Fernbedienung hinaus: nur für Apps erlauben, denen du vertraust.',
+    permissions_plugins: 'Fragt diese Hub-Plugins: {plugins}',
     accept: 'Erlauben und installieren',
     apps_need_auth: 'Schalte die Anmeldung am Hub ein, bevor du Apps installierst.',
     version: 'Version {version}',

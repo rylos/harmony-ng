@@ -201,6 +201,8 @@ describe('RemoteButtonsScreen', () => {
 
     expect(screen.getByRole('tab', { name: 'Ultimate · Slot 1' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Ultimate · Slot 4' })).toBeTruthy();
+    const remotes = within(screen.getByRole('tablist', { name: 'Remotes' })).getAllByRole('tab');
+    expect(remotes.map((tab) => tab.querySelectorAll('svg').length)).toEqual([1, 1, 1]);
     await userEvent.click(screen.getByRole('tab', { name: 'Bluetooth remote' }));
     expect(navigate).toHaveBeenCalledWith('/settings/remotes/b25/buttons/100', {
       replace: true,

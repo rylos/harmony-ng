@@ -2953,6 +2953,7 @@
     "remote_plugins.running",
     "remote_plugins.permissions_title",
     "remote_plugins.permissions_sensitive",
+    "remote_plugins.permissions_plugins",
     "remote_plugins.accept",
     "remote_plugins.apps_need_auth",
     "remote_plugins.version",
@@ -3195,7 +3196,13 @@
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
     "bt_adapters.saved_restart",
-    "remotes.action_event_only"
+    "remotes.action_event_only",
+    "device_links.title",
+    "device_links.help",
+    "device_links.add",
+    "device_links.remove",
+    "device_links.pick_title",
+    "device_links.none"
   ],
   "es": [
     "b25.typing",
@@ -6152,6 +6159,7 @@
     "remote_plugins.running",
     "remote_plugins.permissions_title",
     "remote_plugins.permissions_sensitive",
+    "remote_plugins.permissions_plugins",
     "remote_plugins.accept",
     "remote_plugins.apps_need_auth",
     "remote_plugins.version",
@@ -6394,7 +6402,13 @@
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
     "bt_adapters.saved_restart",
-    "remotes.action_event_only"
+    "remotes.action_event_only",
+    "device_links.title",
+    "device_links.help",
+    "device_links.add",
+    "device_links.remove",
+    "device_links.pick_title",
+    "device_links.none"
   ],
   "fr": [
     "b25.typing",
@@ -9352,6 +9366,7 @@
     "remote_plugins.running",
     "remote_plugins.permissions_title",
     "remote_plugins.permissions_sensitive",
+    "remote_plugins.permissions_plugins",
     "remote_plugins.accept",
     "remote_plugins.apps_need_auth",
     "remote_plugins.version",
@@ -9594,7 +9609,13 @@
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
     "bt_adapters.saved_restart",
-    "remotes.action_event_only"
+    "remotes.action_event_only",
+    "device_links.title",
+    "device_links.help",
+    "device_links.add",
+    "device_links.remove",
+    "device_links.pick_title",
+    "device_links.none"
   ],
   "it": [
     "b25.typing",
@@ -12551,6 +12572,7 @@
     "remote_plugins.running",
     "remote_plugins.permissions_title",
     "remote_plugins.permissions_sensitive",
+    "remote_plugins.permissions_plugins",
     "remote_plugins.accept",
     "remote_plugins.apps_need_auth",
     "remote_plugins.version",
@@ -12793,7 +12815,13 @@
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
     "bt_adapters.saved_restart",
-    "remotes.action_event_only"
+    "remotes.action_event_only",
+    "device_links.title",
+    "device_links.help",
+    "device_links.add",
+    "device_links.remove",
+    "device_links.pick_title",
+    "device_links.none"
   ],
   "nl": [
     "b25.typing",
@@ -15751,6 +15779,7 @@
     "remote_plugins.running",
     "remote_plugins.permissions_title",
     "remote_plugins.permissions_sensitive",
+    "remote_plugins.permissions_plugins",
     "remote_plugins.accept",
     "remote_plugins.apps_need_auth",
     "remote_plugins.version",
@@ -15993,7 +16022,13 @@
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
     "bt_adapters.saved_restart",
-    "remotes.action_event_only"
+    "remotes.action_event_only",
+    "device_links.title",
+    "device_links.help",
+    "device_links.add",
+    "device_links.remove",
+    "device_links.pick_title",
+    "device_links.none"
   ],
   "nb": [
     "b25.typing",
@@ -19046,6 +19081,7 @@
     "remote_plugins.running",
     "remote_plugins.permissions_title",
     "remote_plugins.permissions_sensitive",
+    "remote_plugins.permissions_plugins",
     "remote_plugins.accept",
     "remote_plugins.apps_need_auth",
     "remote_plugins.version",
@@ -19288,7 +19324,13 @@
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
     "bt_adapters.saved_restart",
-    "remotes.action_event_only"
+    "remotes.action_event_only",
+    "device_links.title",
+    "device_links.help",
+    "device_links.add",
+    "device_links.remove",
+    "device_links.pick_title",
+    "device_links.none"
   ],
   "nn": [
     "b25.typing",
@@ -22341,6 +22383,7 @@
     "remote_plugins.running",
     "remote_plugins.permissions_title",
     "remote_plugins.permissions_sensitive",
+    "remote_plugins.permissions_plugins",
     "remote_plugins.accept",
     "remote_plugins.apps_need_auth",
     "remote_plugins.version",
@@ -22583,6 +22626,12 @@
     "bt_adapters.waiting_help",
     "bt_adapters.hid_host_moved",
     "bt_adapters.saved_restart",
-    "remotes.action_event_only"
+    "remotes.action_event_only",
+    "device_links.title",
+    "device_links.help",
+    "device_links.add",
+    "device_links.remove",
+    "device_links.pick_title",
+    "device_links.none"
   ]
 }

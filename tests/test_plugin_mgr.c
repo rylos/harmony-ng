@@ -315,6 +315,9 @@ static void test_remote_input(void) {
     cJSON_AddTrueToObject(m, "on_demand"); /* no process to start: never on demand */
     assert(!remote_input_parse(m, &profile));
     cJSON_DeleteItemFromObject(m, "on_demand");
+    cJSON_AddTrueToObject(m, "apps"); /* nor to answer an app */
+    assert(!remote_input_parse(m, &profile));
+    cJSON_DeleteItemFromObject(m, "apps");
     assert(remote_input_parse(m, &profile));
     cJSON_ReplaceItemInObject(def, "transport", cJSON_CreateString("bluetooth-le-v1"));
     assert(!remote_input_parse(m, &profile));
@@ -444,6 +447,7 @@ static void test_output_plugin(void) {
         { "output_definition", "{\"transport\":\"classic-hid-input-v1\"}" }, /* the input's name */
         { "entrypoint", "\"bin/x\"" },
         { "events", "[\"command_sent\"]" }, /* no program that could take them */
+        { "apps", "true" },
     };
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
         cJSON *b = cJSON_Duplicate(m, 1);
@@ -528,6 +532,7 @@ static void test_app_theme(void) {
         { "app_theme", "{\"base\":\"dark\",\"tokens\":{\"--canvas\":5}}" },
         { "entrypoint", "\"bin/x\"" },
         { "events", "[\"config_changed\"]" },
+        { "apps", "true" },
         { "output_definition", "{\"transport\":\"bluetooth-bd-v1\"}" },
     };
     for (size_t k = 0; k < sizeof(bad) / sizeof(bad[0]); k++) {
@@ -723,6 +728,23 @@ int main(void) {
     unlink("/tmp/test_ev.tar.gz");
     unlink(ROOT "/evuser.env");
     printf("[+] events: known names reach the plugin, takers follow its starts and stops.\n");
+
+    /* "apps": only a running plugin that says so takes the questions of the remotes' apps */
+    static const char *const apps_says[] = { "", ", \"apps\": false", ", \"apps\": true" };
+    for (int i = 0; i < 3; i++) {
+        char mf[160];
+        make_src("asked", "1", "exec sleep 300");
+        snprintf(mf, sizeof(mf), "{\"id\": \"asked\", \"version\": \"1.%d\", \"entrypoint\": \"bin/drv\"%s}", i, apps_says[i]);
+        write_file(SRC "/manifest.json", mf, 0);
+        pack("/tmp/test_apps.tar.gz");
+        assert(plugin_mgr_install_archive("/tmp/test_apps.tar.gz", NULL, err, sizeof(err)) == 0);
+        assert(plugin_mgr_is_running("asked") && plugin_mgr_takes_apps("asked") == (i == 2));
+    }
+    assert(plugin_mgr_stop("asked") == 0 && !plugin_mgr_takes_apps("asked"));
+    assert(plugin_mgr_start("asked") == 0 && plugin_mgr_takes_apps("asked"));
+    assert(plugin_mgr_uninstall("asked") == 0 && !plugin_mgr_takes_apps("asked") && !plugin_mgr_takes_apps("../asked"));
+    unlink("/tmp/test_apps.tar.gz");
+    printf("[+] apps: only a running plugin that says so takes their questions.\n");
 
     /* A command with an infrared alternative (irKeyCode, irWhen) is accepted */
     make_src("iralt", "1", "exec sleep 300");
@@ -1511,6 +1533,20 @@ int main(void) {
         pack("/tmp/test_bad_od.tar.gz");
         assert(plugin_mgr_install_archive("/tmp/test_bad_od.tar.gz", NULL, err, sizeof(err)) == -1);
         assert(strstr(err, "on_demand") != NULL);
+        unlink("/tmp/test_bad_od.tar.gz");
+    }
+
+    static const char *const bad_apps[] = {
+        "{\"id\": \"badapps\", \"version\": \"1\", \"entrypoint\": \"bin/drv\", \"apps\": \"yes\"}\n",
+        "{\"id\": \"badapps\", \"version\": \"1\", \"entrypoint\": \"bin/drv\", \"on_demand\": true, \"apps\": true}\n",
+    };
+    for (int i = 0; i < 2; i++) {
+        sh("rm -rf " SRC " && mkdir -p " SRC "/bin");
+        write_file(SRC "/manifest.json", bad_apps[i], 0);
+        write_file(SRC "/bin/drv", "#!/bin/sh\nexit 0\n", 1);
+        pack("/tmp/test_bad_od.tar.gz");
+        assert(plugin_mgr_install_archive("/tmp/test_bad_od.tar.gz", NULL, err, sizeof(err)) == -1);
+        assert(strstr(err, i ? "cannot have apps" : "apps must be a boolean") != NULL);
         unlink("/tmp/test_bad_od.tar.gz");
     }
 

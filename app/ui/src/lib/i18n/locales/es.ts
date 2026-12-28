@@ -2251,6 +2251,14 @@ const es: Catalog = {
     command_missing: 'El dispositivo no tiene ningún comando con ese nombre.',
     invalid: 'Corrija primero las entradas.',
   },
+  device_links: {
+    title: 'Dispositivos vinculados',
+    help: 'Vincula dispositivos que trabajan juntos, como un televisor y su barra de sonido. Sus plugins pueden usar entonces el estado del otro. Un vínculo nunca enciende ni apaga un dispositivo.',
+    add: 'Vincular un dispositivo',
+    remove: 'Quitar',
+    pick_title: 'Vincular con {name}',
+    none: 'No hay ningún otro dispositivo.',
+  },
   device_settings: {
     details: 'Detalles',
     name: 'Nombre',
@@ -4019,6 +4027,7 @@ const es: Catalog = {
     running: 'En ejecución',
     permissions_title: 'Permitir que {name} use:',
     permissions_sensitive: 'Algunos van más allá del mando: permítelos solo a apps de confianza.',
+    permissions_plugins: 'Consulta estos plugins del Hub: {plugins}',
     accept: 'Permitir e instalar',
     apps_need_auth: 'Activa el inicio de sesión en el Hub antes de instalar apps.',
     version: 'Versión {version}',

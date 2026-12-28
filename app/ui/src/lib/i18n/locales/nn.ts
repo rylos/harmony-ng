@@ -2249,6 +2249,14 @@ const nn: Catalog = {
     command_missing: 'Eininga har ingen kommando med det namnet.',
     invalid: 'Rett opp inngangane først.',
   },
+  device_links: {
+    title: 'Kopla einingar',
+    help: 'Kopla saman einingar som verkar saman, til dømes ein TV og lydplanken hans. Utvidingane deira kan då bruke tilstanden til kvarandre. Ei kopling slår aldri ei eining på eller av.',
+    add: 'Kople til ei eining',
+    remove: 'Fjern',
+    pick_title: 'Kople til {name}',
+    none: 'Det finst inga anna eining.',
+  },
   device_settings: {
     details: 'Detaljar',
     name: 'Namn',
@@ -4000,6 +4008,7 @@ const nn: Catalog = {
     permissions_title: 'La {name} bruke:',
     permissions_sensitive:
       'Nokre av desse går utover fjernkontrollen: tillat dei berre for appar du stolar på.',
+    permissions_plugins: 'Spør desse hub-plugina: {plugins}',
     accept: 'Tillat og installer',
     apps_need_auth: 'Slå på pålogging på huben før du installerer appar.',
     version: 'Versjon {version}',

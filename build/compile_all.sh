@@ -324,6 +324,7 @@ build_daemon() {
         payload/source/hbus_config.c \
         payload/source/hbus_server.c \
         payload/source/hub_cmd.c \
+        payload/source/cmd_worker.c \
         payload/source/mfg_id.c \
         payload/source/mqtt_client.c \
         payload/source/sha256.c \

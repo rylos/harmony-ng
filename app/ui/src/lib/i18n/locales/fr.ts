@@ -2277,6 +2277,14 @@ const fr: Catalog = {
     command_missing: 'L’appareil n’a pas de commande de ce nom.',
     invalid: 'Corrigez d’abord les entrées.',
   },
+  device_links: {
+    title: 'Appareils liés',
+    help: 'Liez les appareils qui fonctionnent ensemble, comme un téléviseur et sa barre de son. Leurs plugins peuvent alors utiliser l’état de l’autre. Un lien n’allume et n’éteint jamais un appareil.',
+    add: 'Lier un appareil',
+    remove: 'Retirer',
+    pick_title: 'Lier à {name}',
+    none: 'Il n’y a pas d’autre appareil.',
+  },
   device_settings: {
     details: 'Détails',
     name: 'Nom',
@@ -4054,6 +4062,7 @@ const fr: Catalog = {
     permissions_title: 'Autoriser {name} à utiliser :',
     permissions_sensitive:
       'Certaines vont au-delà de la télécommande : ne les autorisez que pour une app de confiance.',
+    permissions_plugins: 'Interroge ces plugins du Hub : {plugins}',
     accept: 'Autoriser et installer',
     apps_need_auth: 'Activez la connexion sur le Hub avant d’installer des apps.',
     version: 'Version {version}',

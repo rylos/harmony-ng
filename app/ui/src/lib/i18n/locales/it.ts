@@ -2252,6 +2252,14 @@ const it: Catalog = {
     command_missing: 'Il dispositivo non ha un comando con questo nome.',
     invalid: 'Correggi prima gli ingressi.',
   },
+  device_links: {
+    title: 'Dispositivi collegati',
+    help: 'Collega i dispositivi che lavorano insieme, come un televisore e la sua soundbar. I loro plugin possono così usare lo stato dell’altro. Un collegamento non accende né spegne mai un dispositivo.',
+    add: 'Collega un dispositivo',
+    remove: 'Rimuovi',
+    pick_title: 'Collega a {name}',
+    none: 'Non ci sono altri dispositivi.',
+  },
   device_settings: {
     details: 'Dettagli',
     name: 'Nome',
@@ -4019,6 +4027,7 @@ const it: Catalog = {
     permissions_title: 'Consenti a {name} di usare:',
     permissions_sensitive:
       'Alcuni vanno oltre il telecomando: consentili solo ad app di cui ti fidi.',
+    permissions_plugins: 'Interroga questi plugin dell’Hub: {plugins}',
     accept: 'Consenti e installa',
     apps_need_auth: 'Attiva l’accesso sull’Hub prima di installare app.',
     version: 'Versione {version}',

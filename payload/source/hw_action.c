@@ -1156,6 +1156,27 @@ static int send_ir_command(const cJSON *target_dev, const cJSON *target_cmd, con
                            action == HW_BTN_ACTION_PRESS ? held_key : NULL, dev_id, per_hold);
 }
 
+/* One command at a time. Held until the command went out, but for an infrared one: its code is on
+ * air for up to half a second and more, and a key for a device on the network or on Bluetooth
+ * needs no transmitter. So the lock is free meanwhile and s_ir_on_air keeps every other command
+ * waiting, as the lock did (send_match_in). */
+static pthread_mutex_t s_hw_cmd_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t s_ir_off_air = PTHREAD_COND_INITIALIZER;
+static int s_ir_on_air = 0;
+
+/* send_ir_command() without s_hw_cmd_lock, which the caller holds before and after it */
+static int send_ir_command_on_air(const cJSON *target_dev, const cJSON *target_cmd, const char *keycode,
+                                  uint8_t ir_ports, const char *dev_id, const char *command, int action,
+                                  uint8_t default_repeats) {
+    s_ir_on_air = 1;
+    pthread_mutex_unlock(&s_hw_cmd_lock);
+    int ret = send_ir_command(target_dev, target_cmd, keycode, ir_ports, dev_id, command, action, default_repeats);
+    pthread_mutex_lock(&s_hw_cmd_lock);
+    s_ir_on_air = 0;
+    pthread_cond_broadcast(&s_ir_off_air);
+    return ret;
+}
+
 /* ---- Home Assistant commands (docs/API.md 12.1, 12.3, 12.4) ----------------------------- */
 
 __thread ha_send_ctx_t *g_ha_ctx;
@@ -1860,7 +1881,6 @@ static int send_match_in(const cJSON *root, const char *target, int match_mode,
     cJSON *j_hikd = cJSON_GetObjectItemCaseSensitive(target_dev, "holdInterKeyDelay");
     if (j_hikd && cJSON_IsNumber(j_hikd) && j_hikd->valueint >= 0) hold_inter_key_delay = j_hikd->valueint;
 
-    static pthread_mutex_t s_hw_cmd_lock = PTHREAD_MUTEX_INITIALIZER;
     static pthread_cond_t s_gap_cond = PTHREAD_COND_INITIALIZER;
     static unsigned long s_gap_next_ticket = 0;
     static unsigned long s_gap_serving_ticket = 0;
@@ -1904,6 +1924,12 @@ static int send_match_in(const cJSON *root, const char *target, int match_mode,
      * can still be refused, and its duplicate, or the same key on a remote, would be answered as
      * sent. So the filter looks when the turn comes and again after each wait. */
     int has_gap = !g_live_remote_key && action != HW_BTN_ACTION_RELEASE && action != HW_BTN_ACTION_REPEAT;
+    /* A key the user pressed passes an infrared code on air too when it needs no transmitter: its
+     * press came late, and a late release kept a TV's volume going. The same branches as the send
+     * below; everything else waits for the end of the code. */
+    int sends_ir = !is_ha && !is_macro_cmd &&
+                   (ir_alt_code || !((is_plugin && plugin_id[0]) || net_kind || is_ble_adv || is_bt || to_mqtt));
+    int passes_ir = g_live_remote_key && !sends_ir;
     int same_press = 0, is_duplicate = 0;
     uint64_t give_up_ms = 0;
     if (!g_live_remote_key) {
@@ -1916,7 +1942,12 @@ static int send_match_in(const cJSON *root, const char *target, int match_mode,
         same_press = strcmp(s_last_press_dev, actual_dev_id) == 0 &&
                      strcmp(s_last_press_cmd, debounce_cmd) == 0 && s_last_press_by == press_by;
         is_duplicate = is_pulse && same_press && s_last_press_ms > 0 && apart < 90;
-        if (is_duplicate || !has_gap || s_last_cmd_time_ms == 0) break;
+        if (is_duplicate) break; /* before the wait: a key that passes meanwhile takes over the record */
+        if (s_ir_on_air && !passes_ir) {
+            pthread_cond_wait(&s_ir_off_air, &s_hw_cmd_lock);
+            continue;
+        }
+        if (!has_gap || s_last_cmd_time_ms == 0) break;
         clock_gettime(CLOCK_MONOTONIC, &ts);
         uint64_t now_ms = (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)ts.tv_nsec / 1000000ULL;
         uint64_t elapsed = (now_ms > s_last_cmd_time_ms) ? (now_ms - s_last_cmd_time_ms) : 0;
@@ -1935,7 +1966,7 @@ static int send_match_in(const cJSON *root, const char *target, int match_mode,
         pthread_mutex_lock(&s_hw_cmd_lock);
     }
     if (!g_live_remote_key) {
-        /* the next one looks after this send: the lock is held until it is done */
+        /* the next one looks after this send: the lock is held until it is done, or s_ir_on_air set */
         s_gap_serving_ticket++;
         pthread_cond_broadcast(&s_gap_cond);
     }
@@ -1997,7 +2028,7 @@ static int send_match_in(const cJSON *root, const char *target, int match_mode,
         return mret;
     } else if (ir_alt_code) {
         /* repeats as a command of an IR device gets when it has none (config_sanitize.c) */
-        ret = send_ir_command(target_dev, target_cmd, ir_alt_code, ir_ports, actual_dev_id, command, action, 3);
+        ret = send_ir_command_on_air(target_dev, target_cmd, ir_alt_code, ir_ports, actual_dev_id, command, action, 3);
     } else if (is_plugin && plugin_id[0]) {
         const cJSON *j_cfg = device_plugin_config(target_dev, plugin_id);
         ret = hw_plugin_command_send(plugin_id, actual_dev_id, dev_name, plug_cmd, action, value, j_cfg ? j_cfg : target_dev);
@@ -2227,7 +2258,7 @@ static int send_match_in(const cJSON *root, const char *target, int match_mode,
             }
         }
     } else if (keycode_str[0]) {
-        ret = send_ir_command(target_dev, target_cmd, keycode_str, ir_ports, actual_dev_id, command, action, 1);
+        ret = send_ir_command_on_air(target_dev, target_cmd, keycode_str, ir_ports, actual_dev_id, command, action, 1);
     } else {
         /* an infrared command without a code: nothing went out. Not a press for the duplicate
          * filter either: a retry within 90 ms answered 0 as if it had been sent. Only a tap or
@@ -2240,6 +2271,8 @@ static int send_match_in(const cJSON *root, const char *target, int match_mode,
         ret = HW_ERR_NO_CODE;
     }
 
+    /* After an infrared code these are its own again, also when a key passed it: the next gap
+     * runs from the end of the code */
     clock_gettime(CLOCK_MONOTONIC, &ts);
     s_last_cmd_time_ms = (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)ts.tv_nsec / 1000000ULL;
     strncpy(s_last_device_id, target_id_str[0] ? target_id_str : target, sizeof(s_last_device_id) - 1);
@@ -3065,14 +3098,16 @@ int hw_bt_release_all(void) {
 }
 
 /* The plugin's reply to a step that waits for it is the result of the step's command */
-static void plugin_event_done(void *arg, int ok, const char *reason) {
+static void plugin_event_done(void *arg, int ok, const char *reason, const cJSON *data) {
+    (void)data;
     dcmd_done((dcmd_t *)arg, ok > 0 ? DCMD_ACKED : ok == 0 ? DCMD_FAILED : DCMD_SENT,
               ok > 0 ? NULL : ok < 0 ? "no reply from the plugin" : reason && reason[0] ? reason : "the plugin refused it");
 }
 
 /* The plugin's reply to a step that does not wait for it: the activity machine is told, the step's
  * event said "sent" long ago */
-static void plugin_step_done(void *arg, int ok, const char *reason) {
+static void plugin_step_done(void *arg, int ok, const char *reason, const cJSON *data) {
+    (void)data;
     dcmd_step_done((unsigned)(uintptr_t)arg, ok > 0 ? DCMD_ACKED : ok == 0 ? DCMD_FAILED : DCMD_SENT,
                    ok != 0 ? NULL : reason && reason[0] ? reason : "the plugin refused it");
 }

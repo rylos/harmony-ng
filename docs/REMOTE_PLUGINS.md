@@ -70,6 +70,7 @@ header (at most 240x320), `.faa` fonts by their tables, JSON files must parse (6
 | `keys` | App only: the keys it takes: `dpad`, `ok`, `back`, `digits`, `media`, `colours`, `channel`, `touch`. Every other key still goes to the Hub; Activities and Off always belong to `remote_ui` |
 | `memory_kb` | App only: its address space limit (256 to 16384, default 4096) |
 | `permissions` | App only: the gateway services it may call (section 8) |
+| `plugins` | App only: the ids of the Hub plugins it asks, 1 to 8 (`["roon"]`). Required with the permission `plugin.call`, refused without it. Shown at install |
 
 ## 2. Themes
 
@@ -312,8 +313,11 @@ call against its own record of that app on that remote (`/data/harmony/remote_pl
 installed through the Hub, permissions accepted by an admin, and the call's permission among
 them. What the remote says about itself does not count. An app the Hub does not know (installed
 over USB) gets `hub.info` and `hub.services` only. Each app gets 10 calls at once, then one call
-every 250 ms (code 429). Every service is a row of one table; nothing passes REST calls through,
-so an app cannot reach users, tokens, network settings or updates.
+every 250 ms (code 429). While the Hub cannot tell which remote asks, because its radio is busy,
+every call to a known service gets code 503 (`the Hub is busy with the remote: try again`), not
+403. Nothing was done: the app can ask again after a moment. Every service is a row of one table;
+nothing passes REST calls through, so an app cannot reach users, tokens, network settings or
+updates.
 
 | Service | Permission | Args | Result |
 |---|---|---|---|
@@ -335,12 +339,22 @@ so an app cannot reach users, tokens, network settings or updates.
 | `bt.pair.pin` | `bt.pair` | `pin` or `cancel` | as `POST /api/bt-pairing-pin` |
 | `rf.wake`, `rf.sleep` | `rf.sleep` | | the app's own remote only |
 | `mqtt.publish` | `mqtt` | `topic`, `payload` | see below |
+| `plugin.call` | `plugin.call` | `plugin`, `action`, `params` (optional) | the `data` of the plugin's reply |
 | `events.subscribe` | `events` | `events`: names | `expires_in` |
 | `storage.get` | `storage` | `key` (optional) | `value`, or all `values` |
 | `storage.set`, `storage.delete` | `storage` | `key`, `value` | |
 
 - Only the listed args reach the Hub's command code; anything else is left out.
-- Sensitive permissions, marked at install: `bt.pair`, `ir.raw`, `mqtt.any`, `rf.sleep`.
+- Sensitive permissions, marked at install: `bt.pair`, `ir.raw`, `mqtt.any`, `plugin.call`, `rf.sleep`.
+- **Hub plugins.** `plugin.call` asks a running Hub plugin that takes questions from apps
+  (`"apps": true` in its manifest) and that the app's own manifest names in `plugins`; else 403, and
+  the plugin gets nothing. Not running: 503. The plugin gets the `action` as `ask` with the `params`
+  (docs/PLUGINS.md, Optional Questions of Remote Apps); its reply's `data` is the result, and a refusal
+  is code 400 with the plugin's reason. Without a reply in 5 s the code is 504. An app has one question
+  open at a time: a second one gets 429. Other calls, of this and other apps, are answered meanwhile.
+- **Size.** The radio brings an app 200 to 450 bytes a second, so an answer of 3 KB takes 7 to 15 s,
+  and hub_rf answers nothing else meanwhile. Aim for 450 bytes or less in one answer, and ask for long
+  lists in parts.
 - **MQTT.** An app may always publish under `<base>/remote_plugins/<id>/`. With `mqtt.any` it may
   also publish on any topic outside the Hub's own `<base>/` tree that the Hub does not subscribe
   to itself: `harmony/ir/pronto`, `<discovery>/status` and every other topic of
@@ -355,7 +369,7 @@ so an app cannot reach users, tokens, network settings or updates.
 - **Storage.** One JSON object for each app on each remote, at most 16 KB, in
   `/data/harmony/remote_plugin_storage/<remote>_<id>.json`. Removing the app from that remote
   (`POST /api/remote-plugins/remove`) deletes it; an update keeps it.
-- Not yet: `ha.*`, `plugin.send`/`plugin.on` (messages to Hub plugins) and `plugin.pair.*`. Each
+- Not yet: `ha.*`, `plugin.on` (messages from Hub plugins) and `plugin.pair.*`. Each
   is one more row (section 10).
 
 ## 9. Views
@@ -431,7 +445,7 @@ the apps with the remote's toolchain, packs each plugin, releases it and signs
 | hub_rf: control requests, the plugin list and the remote's room, app state | `tests/test_rf_plugin.c` |
 | The catalog: signature (catalog or release key; a development key refused), entries, added repositories, official ids, download | `tests/test_remote_plugin_catalog.c` |
 | The Hub routes against a fake hub_rf: install checks, unsafe archives, 507, records, controls, catalog installs (id mismatch, official ids) | `tests/test_remote_plugins_api.py` |
-| The gateway: permissions, MQTT topics (the Hub's own subscriptions refused), events, storage | `tests/test_remote_plugin_gateway.c` |
+| The gateway: permissions, MQTT topics (the Hub's own subscriptions refused), events, storage, questions to Hub plugins | `tests/test_remote_plugin_gateway.c` |
 | The Hub plugin manager refuses a `"target": "remote"` package | `tests/test_plugin_mgr.c` |
 | `tools/remote_plugin.py` pack and put, the deploy's theme command | `tests/test_remote_plugin_tools.py` |
 | The /app screen | `app/ui/src/features/settings/remotes/RemotePluginsScreen.svelte.test.ts` |

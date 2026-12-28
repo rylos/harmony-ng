@@ -6965,7 +6965,7 @@ paths:
         '403':
           description: An app while authentication is off
         '409':
-          description: The remote takes no such plugin, another transfer runs, or the permissions need acceptance (status needs_acceptance, permissions, sensitive)
+          description: The remote takes no such plugin, another transfer runs, or the permissions need acceptance (status needs_acceptance, permissions, sensitive, and plugins when the app asks Hub plugins)
         '413':
           description: Larger than 4 MB (an upload whose body is over 2 MB is refused before)
         '503':

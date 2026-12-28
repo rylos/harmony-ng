@@ -2244,6 +2244,14 @@ const nb: Catalog = {
     command_missing: 'Enheten har ingen kommando med det navnet.',
     invalid: 'Rett opp inngangene først.',
   },
+  device_links: {
+    title: 'Koblede enheter',
+    help: 'Koble sammen enheter som virker sammen, for eksempel en TV og lydplanken dens. Utvidelsene deres kan da bruke hverandres tilstand. En kobling slår aldri en enhet på eller av.',
+    add: 'Koble til en enhet',
+    remove: 'Fjern',
+    pick_title: 'Koble til {name}',
+    none: 'Det finnes ingen annen enhet.',
+  },
   device_settings: {
     details: 'Detaljer',
     name: 'Navn',
@@ -3995,6 +4003,7 @@ const nb: Catalog = {
     permissions_title: 'La {name} bruke:',
     permissions_sensitive:
       'Noen av disse går utover fjernkontrollen: tillat dem bare for apper du stoler på.',
+    permissions_plugins: 'Spør disse hub-pluginene: {plugins}',
     accept: 'Tillat og installer',
     apps_need_auth: 'Slå på pålogging på huben før du installerer apper.',
     version: 'Versjon {version}',

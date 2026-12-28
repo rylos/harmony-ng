@@ -2271,6 +2271,14 @@ const nl: Catalog = {
     command_missing: 'Het apparaat heeft geen commando met die naam.',
     invalid: 'Corrigeer eerst de ingangen.',
   },
+  device_links: {
+    title: 'Gekoppelde apparaten',
+    help: 'Koppel apparaten die samenwerken, zoals een tv en zijn soundbar. Hun plug-ins kunnen dan elkaars status gebruiken. Een koppeling zet nooit een apparaat aan of uit.',
+    add: 'Apparaat koppelen',
+    remove: 'Verwijderen',
+    pick_title: 'Koppelen aan {name}',
+    none: 'Er is geen ander apparaat.',
+  },
   device_settings: {
     details: 'Details',
     name: 'Naam',
@@ -4046,6 +4054,7 @@ const nl: Catalog = {
     permissions_title: '{name} toestaan om te gebruiken:',
     permissions_sensitive:
       'Sommige reiken verder dan de afstandsbediening: sta ze alleen toe voor een app die je vertrouwt.',
+    permissions_plugins: 'Vraagt deze Hub-plugins: {plugins}',
     accept: 'Toestaan en installeren',
     apps_need_auth: 'Zet aanmelden op de Hub aan voordat je apps installeert.',
     version: 'Versie {version}',

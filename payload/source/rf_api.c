@@ -668,6 +668,14 @@ int rf_api_body_status(const char *buf, size_t n, size_t cap) {
     return (hdr_len + (size_t)want > cap) ? 413 : 400;
 }
 
+/* A request for a remote's app holds up to 4 KB of JSON as a JSON string: twice that when each
+ * character is a quote. Every other route keeps to 4 KB. */
+#define REQ_MAX      4096
+#define REQ_SEND_MAX (2 * RF_PLUGIN_MSG_MAX + 1024)
+static size_t req_cap(const char *buf) {
+    return (route_is(buf, "POST /api/rf/plugin-send") ? REQ_SEND_MAX : REQ_MAX) - 1;
+}
+
 void *api_server_worker(void *arg) {
     (void)arg;
     int srv = socket(AF_INET, SOCK_STREAM, 0);
@@ -702,15 +710,16 @@ void *api_server_worker(void *arg) {
          * keep reading until the Content-Length body has arrived. */
         struct timeval rtv = { .tv_sec = 1, .tv_usec = 0 };
         setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &rtv, sizeof(rtv));
-        char buf[4096];
-        ssize_t n = read(cli, buf, sizeof(buf) - 1);
-        while (n > 0 && (size_t)n < sizeof(buf) - 1) {
+        static char buf[REQ_SEND_MAX];
+        ssize_t n = read(cli, buf, REQ_MAX - 1);
+        while (n > 0) {
             buf[n] = '\0';
+            if ((size_t)n >= req_cap(buf)) break;
             char *hdr_end = strstr(buf, "\r\n\r\n");
             char *cl = strcasestr(buf, "Content-Length:");
             if (hdr_end && (!cl || cl > hdr_end)) break;
             if (hdr_end && (hdr_end + 4 - buf) + atol(cl + 15) <= n) break;
-            ssize_t more = read(cli, buf + n, sizeof(buf) - 1 - (size_t)n);
+            ssize_t more = read(cli, buf + n, req_cap(buf) - (size_t)n);
             if (more <= 0) break;
             n += more;
         }
@@ -719,7 +728,7 @@ void *api_server_worker(void *arg) {
         int body_status = 0;
         if (n > 0) {
             buf[n] = '\0';
-            body_status = rf_api_body_status(buf, (size_t)n, sizeof(buf) - 1);
+            body_status = rf_api_body_status(buf, (size_t)n, req_cap(buf));
         }
         if (body_status) {
             const char *res = (body_status == 413)

@@ -2218,6 +2218,14 @@ const en = {
     command_missing: 'The device has no command of that name.',
     invalid: 'Correct the inputs first.',
   },
+  device_links: {
+    title: 'Linked devices',
+    help: 'Link devices that work together, such as a TV and its soundbar. Their plugins can then use the state of each other. A link never turns a device on or off.',
+    add: 'Link a device',
+    remove: 'Remove',
+    pick_title: 'Link to {name}',
+    none: 'There is no other device.',
+  },
   device_settings: {
     details: 'Details',
     name: 'Name',
@@ -3942,6 +3950,7 @@ const en = {
     permissions_title: 'Allow {name} to use:',
     permissions_sensitive:
       'Some of these reach beyond the remote: only allow them for an app you trust.',
+    permissions_plugins: 'It asks these Hub plugins: {plugins}',
     accept: 'Allow and install',
     apps_need_auth: 'Turn on sign-in on the Hub before installing apps.',
     version: 'Version {version}',

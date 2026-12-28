@@ -168,6 +168,12 @@ static cJSON *record_plugins(cJSON *rec, const char *key, bool create) {
     return p;
 }
 
+/* "plugins": the Hub plugins the app asks */
+static void add_plugins(cJSON *o, const rpkg_manifest_t *m) {
+    cJSON *a = cJSON_AddArrayToObject(o, "plugins");
+    for (int i = 0; i < m->plugin_count; i++) cJSON_AddItemToArray(a, cJSON_CreateString(m->plugins[i]));
+}
+
 static void record_put(const char *key, const rpkg_manifest_t *m, const char *sha, bool accepted) {
     pthread_mutex_lock(&s_rec_lock);
     cJSON *rec = record_load();
@@ -182,6 +188,7 @@ static void record_put(const char *key, const rpkg_manifest_t *m, const char *sh
     if (m->type == RF_PLUGIN_TYPE_APP) {
         cJSON *perms = cJSON_AddArrayToObject(e, "permissions");
         for (int i = 0; i < m->permission_count; i++) cJSON_AddItemToArray(perms, cJSON_CreateString(m->permissions[i]));
+        if (m->plugin_count) add_plugins(e, m);
         cJSON_AddBoolToObject(e, "accepted", accepted);
     }
     if (record_save(rec) != 0) fprintf(stderr, "[-] %s not saved\n", REMOTE_PLUGINS_FILE);
@@ -376,7 +383,7 @@ static int unpack_checked(const char *archive, const char *dir, char *err, size_
 }
 
 static bool sensitive_permission(const char *p) {
-    static const char *const s[] = { "bt.pair", "plugin.pair", "ir.raw", "mqtt.any", "rf.sleep", NULL };
+    static const char *const s[] = { "bt.pair", "plugin.call", "plugin.pair", "ir.raw", "mqtt.any", "rf.sleep", NULL };
     for (int i = 0; s[i]; i++) {
         if (strcmp(p, s[i]) == 0) return true;
     }
@@ -551,6 +558,7 @@ int remote_plugins_install_file(int slot, const char *tar_path, const char *want
                 cJSON_AddItemToArray(p, cJSON_CreateString(m.permissions[i]));
                 if (sensitive_permission(m.permissions[i])) cJSON_AddItemToArray(sp, cJSON_CreateString(m.permissions[i]));
             }
+            if (m.plugin_count) add_plugins(o, &m);
             *resp = o;
             status = 409;
             goto out;

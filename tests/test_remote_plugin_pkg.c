@@ -149,6 +149,19 @@ int main(void) {
     CHECK(m.entries == (RPKG_ENTRY_APPS | RPKG_ENTRY_ACTIVITY) && m.draw == RPKG_DRAW_CANVAS);
     CHECK(m.permission_count == 1 && !strcmp(m.permissions[0], "devices.read"));
     CHECK(!m.page);
+    /* an app that asks Hub plugins names them, and only such an app does */
+#define ASKS(perms, rest) "{\"target\":\"remote\",\"type\":\"app\",\"api\":1,\"id\":\"snake\",\"name\":\"S\",\"version\":\"1.0.0\"," \
+                          "\"platform\":\"v4-time64\",\"entrypoint\":\"bin/s\",\"permissions\":[" perms "]" rest "}"
+    CHECK(m.plugin_count == 0);
+    CHECK(rpkg_parse_manifest(ASKS("\"plugin.call\"", ",\"plugins\":[\"roon\",\"My_Tv-2\"]"), &m, err, sizeof(err)) == 0);
+    CHECK(m.plugin_count == 2 && !strcmp(m.plugins[0], "roon") && !strcmp(m.plugins[1], "My_Tv-2"));
+    CHECK(rpkg_parse_manifest(ASKS("\"plugin.call\"", ""), &m, err, sizeof(err)) == RF_PLUGIN_ERR_MANIFEST && strstr(err, "go together"));
+    CHECK(rpkg_parse_manifest(ASKS("\"plugin.call\"", ",\"plugins\":[]"), &m, err, sizeof(err)) == RF_PLUGIN_ERR_MANIFEST);
+    CHECK(rpkg_parse_manifest(ASKS("\"devices\"", ",\"plugins\":[\"roon\"]"), &m, err, sizeof(err)) == RF_PLUGIN_ERR_MANIFEST);
+    CHECK(rpkg_parse_manifest(ASKS("\"plugin.call\"", ",\"plugins\":\"roon\""), &m, err, sizeof(err)) == RF_PLUGIN_ERR_MANIFEST);
+    CHECK(rpkg_parse_manifest(ASKS("\"plugin.call\"", ",\"plugins\":[\"../roon\"]"), &m, err, sizeof(err)) == RF_PLUGIN_ERR_MANIFEST);
+    CHECK(rpkg_parse_manifest(ASKS("\"plugin.call\"", ",\"plugins\":[\"\"]"), &m, err, sizeof(err)) == RF_PLUGIN_ERR_MANIFEST);
+    CHECK(rpkg_parse_manifest(ASKS("\"plugin.call\"", ",\"plugins\":[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\",\"h\",\"i\"]"), &m, err, sizeof(err)) == RF_PLUGIN_ERR_MANIFEST);
     CHECK(rpkg_parse_manifest("{\"target\":\"remote\",\"type\":\"app\",\"api\":1,\"id\":\"snake\",\"name\":\"S\",\"version\":\"1.0.0\","
                               "\"platform\":\"v4-time64\",\"entrypoint\":\"bin/s\",\"page\":true}", &m, err, sizeof(err)) == 0 && m.page);
     CHECK(rpkg_parse_manifest("{\"target\":\"remote\",\"type\":\"app\",\"api\":1,\"id\":\"snake\",\"name\":\"S\",\"version\":\"1.0.0\","

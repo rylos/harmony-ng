@@ -3706,7 +3706,8 @@ line that is no TEXT, KEY or WAIT step"`; WebSocket `send_command` answers the s
     form `F<carrier>P...S...` of 5.2a) given here is sent as that keycode.
 - **`live`** (optional, default `false`): `true` marks a person's press (a remote view, a
   Bluetooth remote). It is sent like a key from a remote: without the gaps between commands
-  (`interKeyDelay`, `interDeviceDelay`), and for an HTTP or TCP device it is dropped when it
+  (`interKeyDelay`, `interDeviceDelay`). It does not wait for an infrared code on air, unless it
+  is an infrared command itself. For an HTTP or TCP device it is dropped when it
   waited too long in the send queue, and may take the place of a live key over 1 s old when the
   queue is full (3.9). Leave it out for automations: their commands wait their turn and go out.
 - **`origin`**, **`slot`**, **`button`** (optional): who sent the command, for the `device_command`
@@ -5323,7 +5324,8 @@ library against the remote's), stages it in `/tmp`, and hub_rf sends it over the
 - `202` `{"ok": true, "status": "started", "id", "name", "type", "version", "size", "unpacked",
   "expected_seconds"}`: follow it with `GET /api/remote-plugins/progress`.
 - `409` `{"status": "needs_acceptance", "permissions": [...], "sensitive": [...]}`: an app asks for
-  permissions; show them and send again with `accept_permissions`.
+  permissions; show them and send again with `accept_permissions`. With `plugin.call` among them,
+  `plugins` lists the Hub plugins the app asks.
 - `400` a package the checks refuse (`error` says which; an archive with a link, a `../` or an
   absolute name is refused before the Hub unpacks it), `403` an app with authentication off,
   `409` the remote cannot take it (stock kernel, older firmware, another transfer), or a catalog
@@ -6125,6 +6127,20 @@ names a `slider` or `select` command is refused (`400` "value required"), and so
 repeats or a hold with a `by` (`400` "by takes a single command"). A single tap without
 a `value` or a `by` while a job runs is queued behind it and acked at once (`"state": "queued"`).
 
+**Order.** The Hub sends the commands of its WebSocket, MQTT and Logitech clients one after the
+other, in the order they came: `send_command`, `ir_send`, `ir_raw`, `activity_key` and `favorite`. A
+command waits for its device's gap (`interDeviceDelay`, `interKeyDelay`) and is acked when it is
+out, so the acks of one client come in the order of its commands (that of a single tap to a
+`HomeAssistant` device comes with its result, which can be after later ones). While commands of a
+client wait, these actions of the same client wait behind them: `start_activity`,
+`restart_activity`, `stop_activity`, `power_off`, `device_power`, `device_state`, `sleep_timer`,
+the activity help actions, `activity_step_answer`, `bt_key`, `bt_text`, `bt_mouse`, `rf_wake`,
+`rf_sleep` and `sync`. Every other action is answered at once, so the answer to a `ping` or a
+`get_state` can come before the ack of a command sent earlier: match replies by `msgId`. Nobody
+else waits: events and the requests of other clients are not held up. The Hub reads up to 16
+commands of a WebSocket client ahead, or of the broker's clients together, and reads on when one is
+done. The commands of a client that disconnects still go out.
+
 #### 10.4 Start Activity
 ```json
 {
@@ -6204,9 +6220,12 @@ while off does nothing.
   "msgId": 6
 }
 ```
-`cancel_activity` also drops the command jobs of 10.3 (`commandsCancelled` = how many; a held
-command is released first). `cancel_commands` drops the jobs only, with the same reply; it needs
-the rights of `send_command`.
+`cancel_activity` also drops the command jobs of 10.3 and the commands that still wait for their
+turn (`commandsCancelled` = how many; a held command is released). A waiting command that is dropped
+gets the ack `409` "cancelled"; a waiting release still goes out, and so does the one command
+whose turn it already is (a macro it starts does not run). A waiting activity start, stop or
+restart, `device_power` and help request are dropped too. `cancel_commands` drops the jobs and the
+waiting commands only, with the same reply; it needs the rights of `send_command`.
 
 #### 10.6a Firmware Update Check, Status and Install
 `update_check` runs the check of `POST /api/update-check` (optional `repo`, `token`,
@@ -7853,7 +7872,7 @@ on the main loop blocks at all:
   command from there could not send (authentication off, MQTT without a broker login) is
   refused with `403` before anything is sent.
 - A macro (3.10) sent by itself (not as a step of a sequence, whose steps are the sequence's,
-  4.3) sends its steps later, from the main loop, with the way it was started: its
+  4.3) sends its steps later, with the way it was started: its
   route, broker login (read again at each step), `origin` and `slot`. So an `ha` step of a macro
   started from port 8088, or over MQTT without a broker login, is refused as the command itself
   would be (logged, nothing sent), and one started by a remote key goes out with origin `remote`
@@ -7862,7 +7881,8 @@ on the main loop blocks at all:
 - The same order and gaps as any other command: the 90 ms duplicate filter (a tap or press
   refused with `503` before it went out does not count as the first), `interKeyDelay` and
   `interDeviceDelay` for senders that are not live, and one send at a time, so the commands of a
-  device reach the bridge in the order they were sent.
+  device reach the bridge in the order they were sent. Only a live one does not wait for an
+  infrared code on air.
 - `hold` of a command that neither has the class `step` nor was pressed with a `by` that repeats
   ("Steps", above) sends nothing, and so does a `hold` with no held
   key (no `press` before it, or after the `release`). A held key the bridge never answers sends
@@ -7880,8 +7900,7 @@ on the main loop blocks at all:
   reference) fires on that device's commands, once their checks passed, as for any device.
 - Powering a `HomeAssistant` device by class, the engine takes a command Home Assistant still
   exports: a `power_on` with `exported: false` is passed over for an exported `power_toggle`.
-- Results are read by the main loop, which can be busy for seconds (a command list's gaps, a
-  test sequence, an MQTT job). A command's 2 s end only once the main loop has read the
+- Results are read by the main loop, which can be busy for a moment. A command's 2 s end only once the main loop has read the
   bridge's socket empty after them, and at the latest 2 s later: an answer that came in time and
   waited unread counts. So a sender can wait up to 4 s when the main loop was busy.
 - The table of 32 entries holds every sent command, waited for or not; a full table drops the
