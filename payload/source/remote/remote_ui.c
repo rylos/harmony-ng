@@ -515,10 +515,11 @@ static void draw_battery_percent(int x, int y, int percent, uint16_t color) {
 }
 
 /* The icon with its level as a number inside, without a percent sign, in the 15 by 7 pixels
- * inside the shell: 100 has narrower zeros, so that it does not touch the shell. filled: a solid body, bright up to the level, and digits in
- * the color of the bar behind on the bright part. Otherwise the icon's own shell, with the level
- * in a darker shade behind the digits. */
-static void draw_battery_number(int x, int y, int percent, uint16_t color, uint16_t bar, bool filled) {
+ * inside the shell: 100 has narrower zeros, so that it does not touch the shell. filled: a solid
+ * body, bright up to the level, and digits in the color on_level on the bright part. Otherwise the
+ * icon's own shell, with the level in a darker shade behind the digits. */
+static void draw_battery_number(int x, int y, int percent, uint16_t color, uint16_t bar, uint16_t on_level,
+                                bool filled) {
     static const uint8_t glyphs[10][7] = {
         {14,17,17,17,17,17,14}, {2,6,2,2,2,2,7},       {14,17,1,2,4,8,31},   {31,2,4,2,1,17,14},
         {2,6,10,18,31,2,2},     {31,16,30,1,1,17,14},  {6,8,16,30,17,17,14}, {31,1,2,4,8,8,8},
@@ -559,7 +560,7 @@ static void draw_battery_number(int x, int y, int percent, uint16_t color, uint1
         for (int row = 0; row < 7; row++)
             for (int k = 0; k < w; k++)
                 if (bits[row] & (1 << (w - 1 - k)))
-                    fb_fill_rect(x + col + k, y + 2 + row, 1, 1, filled && col + k < level ? bar : RGB_WHITE);
+                    fb_fill_rect(x + col + k, y + 2 + row, 1, 1, filled && col + k < level ? on_level : RGB_WHITE);
         col += w + 1;
     }
 }
@@ -697,7 +698,9 @@ static void draw_header(ui_view_t page, bool live) {
     if (g_battery_display == BATTERY_DISPLAY_PERCENT) {
         draw_battery_percent(bx, by + 1, pct, fill);
     } else if (g_battery_display != BATTERY_DISPLAY_ICON) {
-        draw_battery_number(bx, by, pct, fill, footer ? g_theme.pal.status_bg : RGB_HEADER,
+        uint16_t bar = footer ? g_theme.pal.status_bg : RGB_HEADER;
+        /* the bar's color can be close to the accent (Original: green on cyan) */
+        draw_battery_number(bx, by, pct, fill, bar, g_battery_info.charging ? g_theme.pal.on_accent : bar,
                             g_battery_display == BATTERY_DISPLAY_FILLED);
     } else {
         status_mask(bx, by, BATT_W, BATT_H, status_battery, RGB_WHITE);
