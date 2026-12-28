@@ -113,6 +113,8 @@ def devices():
         "controlPort": 7, "interDeviceDelay": 0, "interKeyDelay": 0, "holdInterKeyDelay": 0,
         "commands": [
             {"name": "Whole", "keyCode": "G:GoVideoO1 32 Bit:()(0x%08X)():1" % WHOLE_CODE, "repeats": 1},
+            {"name": "WholeOnce", "keyCode": "G:GoVideoO1 32 Bit:()(0x%08X)():1" % WHOLE_CODE, "repeats": 1,
+             "commandClass": "fire_once"},
             {"name": "Nec", "keyCode": "G:Toshiba 32 Bit:(0x20DF40BF)(Repeat)():1", "repeats": 1},
             {"name": "Nec32", "keyCode": "G:NEC 32 Bit:(0x7A851AE5)(Repeat)():1", "repeats": 1},
             {"name": "Sony", "keyCode": "G:Sony 12 Bit:()(0x481)():3", "repeats": 3},
@@ -729,6 +731,12 @@ def test_quick_presses(hub, tx, keys):
     check(len(fr) == 4 and all(f.code() == WHOLE_CODE for f in fr), "four presses 125 ms apart: four frames (%d)" % len(fr))
     check(len(gaps) == 3 and all(quiet - 1.5 <= g <= quiet + MARGIN_MS for g in gaps),
           "%.0f ms of silence before each (%s)" % (quiet, ["%.0f" % g for g in gaps]))
+    fr, gaps, _ = presses(125, ["WholeOnce"] * 4)
+    check(len(fr) == 4 and all(quiet - 1.5 <= g <= quiet + MARGIN_MS for g in gaps),
+          "a key that fires once, sent without the player: the same silence (%s)" % ["%.0f" % g for g in gaps])
+    fr, gaps, _ = presses(125, ["Whole", "WholeOnce", "Whole"])
+    check(len(fr) == 3 and all(quiet - 1.5 <= g <= quiet + MARGIN_MS for g in gaps),
+          "the same signal by either way (%s)" % ["%.0f" % g for g in gaps])
     fr, _, late = presses(250, ["Whole"] * 3)
     check(len(fr) == 3 and all(x <= MARGIN_MS for x in late),
           "250 ms apart: each starts at its press (%s ms after)" % ["%.0f" % x for x in late])
