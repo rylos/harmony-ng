@@ -345,9 +345,8 @@ Settings > POWER > Battery display selects one of four modes:
 | **Filled + %** | 2 | A solid battery, bright up to its level, with the number inside |
 | **Icon + %** | 3 | The outline of a battery with the number inside and the level in a darker shade behind it |
 
-Icon and Percent use the same 21-pixel slot in the status bar. The two with the number inside
-are 25 pixels wide, which leaves the page title 4 pixels less; 100 fits without a percent sign.
-The clock and the connection warnings are the same in every mode. The choice is saved locally
+All four use the same 21-pixel slot in the status bar, leaving the title, the clock and the
+connection warnings unchanged. Inside the battery the number has no percent sign, so that 100 fits. The choice is saved locally
 in `battery_display`; it does not change the battery estimate, sampling schedule or RF protocol.
 
 ## Physical Button Navigation

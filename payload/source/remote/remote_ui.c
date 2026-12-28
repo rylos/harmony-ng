@@ -303,9 +303,7 @@ void show_notice(const char *msg, int duration_ms) {
  * The right group has an optional second line for USB, timer and updates.
  * The title and its page track always share the physical centreline. */
 enum { HDR_Y = 9, STATUS_W = 15, STATUS_H = 13,
-       BATT_W = 21, BATT_H = 11,
-       /* the battery with its level as a number inside: the body, a gap and the terminal */
-       BATT_NUM_BODY_W = 23, BATT_NUM_W = BATT_NUM_BODY_W + 2, BATT_NUM_H = 13 };
+       BATT_W = 21, BATT_H = 11 };
 _Static_assert(sizeof(status_battery) == BATT_W * BATT_H + 1, "battery mask has the wrong size");
 _Static_assert(sizeof(status_lost) == STATUS_W * STATUS_H + 1 &&
                sizeof(status_silent) == sizeof(status_lost) && sizeof(status_timer) == sizeof(status_lost) &&
@@ -346,8 +344,7 @@ void header_layout(header_layout_t *l) {
     l->nav_w = 0;
 
     int right = FB_WIDTH - 5;
-    l->battery_x = right - fb_text_width_aa("00:00", hdr_font) - 5 -
-                   (g_battery_display >= BATTERY_DISPLAY_FILLED ? BATT_NUM_W : BATT_W);
+    l->battery_x = right - fb_text_width_aa("00:00", hdr_font) - 5 - BATT_W;
     bool usb = !strcmp(g_battery_info.powersource, "usb");
     bool sleep = ui_sleep_timer_running();
     bool update = g_update_config_available ||
@@ -515,51 +512,52 @@ static void draw_battery_percent(int x, int y, int percent, uint16_t color) {
     }
 }
 
-static void battery_px(int x, int y, uint16_t color, bool half) {
-    if (half) color = fb_mix(g_backbuffer[y * FB_WIDTH + x], color, 16);
-    fb_fill_rect(x, y, 1, 1, color);
-}
-
-/* A battery with its level as a number inside, without a percent sign: 100 fits too. filled: a
- * solid body, bright up to the level, and digits in the color of the bar behind on the bright part.
- * Otherwise an outline with the level in a darker shade behind the digits. */
+/* The icon with its level as a number inside, without a percent sign, in the 15 by 7 pixels
+ * inside the shell: 100 has narrower zeros, so that it does not touch the shell. filled: a solid body, bright up to the level, and digits in
+ * the color of the bar behind on the bright part. Otherwise the icon's own shell, with the level
+ * in a darker shade behind the digits. */
 static void draw_battery_number(int x, int y, int percent, uint16_t color, uint16_t bar, bool filled) {
     static const uint8_t glyphs[10][7] = {
         {14,17,17,17,17,17,14}, {2,6,2,2,2,2,7},       {14,17,1,2,4,8,31},   {31,2,4,2,1,17,14},
         {2,6,10,18,31,2,2},     {31,16,30,1,1,17,14},  {6,8,16,30,17,17,14}, {31,1,2,4,8,8,8},
         {14,17,17,14,17,17,14}, {14,17,17,15,1,2,12}
     };
-    enum { W = BATT_NUM_BODY_W, H = BATT_NUM_H };
-    int inset = filled ? 0 : 2;
-    int level = inset + (W - 2 * inset) * percent / 100; /* first column past the level */
-    if (level < inset + 2) level = inset + 2;
-    uint16_t empty = fb_mix(bar, RGB_WHITE, 10), shade = fb_mix(bar, color, color == RGB_WHITE ? 12 : 18);
-    for (int j = 0; j < H; j++) {
-        for (int i = 0; i < W; i++) {
-            int ex = i < W - 1 - i ? i : W - 1 - i, ey = j < H - 1 - j ? j : H - 1 - j;
-            if (ex + ey == 0) continue; /* a cut corner */
-            /* the pixels beside it: softened in the solid body; whole in the outline, with a soft
-             * one inside the corner, or the outline looks open there */
-            if (filled) battery_px(x + i, y + j, i < level ? color : empty, ex + ey == 1);
-            else if (ex == 0 || ey == 0) battery_px(x + i, y + j, RGB_WHITE, false);
-            else if (ex == 1 && ey == 1) battery_px(x + i, y + j, RGB_WHITE, true);
-            else if (ex >= inset && ey >= inset && i < level) battery_px(x + i, y + j, shade, false);
+    static const uint8_t narrow_zero[7] = {6,9,9,9,9,9,6};
+    enum { BODY_W = BATT_W - 2, INSIDE_W = BODY_W - 4 };
+    status_mask(x, y, BATT_W, BATT_H, status_battery, filled ? color : RGB_WHITE);
+    int level; /* first column past the level */
+    if (filled) {
+        level = BODY_W * percent / 100;
+        if (level < 2) level = 2;
+        uint16_t empty = fb_mix(bar, RGB_WHITE, 10);
+        for (int j = 0; j < BATT_H; j++) {
+            for (int i = 0; i < BODY_W; i++) {
+                int ex = i < BODY_W - 1 - i ? i : BODY_W - 1 - i, ey = j < BATT_H - 1 - j ? j : BATT_H - 1 - j;
+                if (ex + ey == 0) continue; /* a cut corner, softened beside it */
+                uint16_t ink = i < level ? color : empty;
+                fb_fill_rect(x + i, y + j, 1, 1, ex + ey == 1 ? fb_mix(bar, ink, 18) : ink);
+            }
         }
+    } else {
+        level = INSIDE_W * percent / 100;
+        if (level < 1) level = 1;
+        uint16_t shade = fb_mix(bar, color, color == RGB_WHITE ? 12 : 18);
+        fb_round(x + 2, y + 2, level, BATT_H - 4, 1, shade, shade);
+        level += 2;
     }
-    uint16_t cap = filled ? color : RGB_WHITE;
-    for (int j = -2; j <= 2; j++) battery_px(x + W + 1, y + H / 2 + j, cap, j == -2 || j == 2);
 
     char digits[4];
     snprintf(digits, sizeof(digits), "%d", percent);
-    int width = -1;
-    for (const char *p = digits; *p; p++) width += (*p == '1' ? 3 : 5) + 1;
-    int col = (W - width) / 2, top = (H - 7) / 2;
+    int digit_w = percent == 100 ? 4 : 5, width = -1; /* a 1 has 3 columns */
+    for (const char *p = digits; *p; p++) width += (*p == '1' ? 3 : digit_w) + 1;
+    int col = (BODY_W - width) / 2;
     for (const char *p = digits; *p; p++) {
-        int w = *p == '1' ? 3 : 5;
+        int w = *p == '1' ? 3 : digit_w;
+        const uint8_t *bits = w == 4 ? narrow_zero : glyphs[*p - '0'];
         for (int row = 0; row < 7; row++)
             for (int k = 0; k < w; k++)
-                if (glyphs[*p - '0'][row] & (1 << (w - 1 - k)))
-                    battery_px(x + col + k, y + top + row, filled && col + k < level ? bar : RGB_WHITE, false);
+                if (bits[row] & (1 << (w - 1 - k)))
+                    fb_fill_rect(x + col + k, y + 2 + row, 1, 1, filled && col + k < level ? bar : RGB_WHITE);
         col += w + 1;
     }
 }
@@ -697,7 +695,7 @@ static void draw_header(ui_view_t page, bool live) {
     if (g_battery_display == BATTERY_DISPLAY_PERCENT) {
         draw_battery_percent(bx, by + 1, pct, fill);
     } else if (g_battery_display != BATTERY_DISPLAY_ICON) {
-        draw_battery_number(bx, by - 1, pct, fill, footer ? g_theme.pal.status_bg : RGB_HEADER,
+        draw_battery_number(bx, by, pct, fill, footer ? g_theme.pal.status_bg : RGB_HEADER,
                             g_battery_display == BATTERY_DISPLAY_FILLED);
     } else {
         status_mask(bx, by, BATT_W, BATT_H, status_battery, RGB_WHITE);

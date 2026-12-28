@@ -140,33 +140,29 @@ int main(void) {
                     else if (g_backbuffer[i] == fill && y > by && y < by+10) pixels++;
                 }
                 assert(g_backbuffer[by*FB_WIDTH+bx+9] != RGB_WHITE && pixels >= 20);
-                /* The number inside the battery: 25 by 13 pixels that end where the icon ends.
-                 * Beside the title, which may move or shrink, nothing else of the header changes. */
+                /* The number inside the battery: the icon's own slot and terminal, and nothing
+                 * else of the header changes. */
                 for (int mode=BATTERY_DISPLAY_FILLED; mode<=BATTERY_DISPLAY_LEVEL; mode++) {
                     header_layout_t number;
                     g_battery_display=mode;header_layout(&number);
-                    if (!level) check_layout(&number, usb, timer, update != 0);
-                    int nx=number.battery_x, ny=by-1;
-                    assert(nx == bx-4 && number.clock_y == icon.clock_y);
+                    assert(number.battery_x == bx && number.clock_y == icon.clock_y);
                     reads=titles=0;memset(g_backbuffer,0,FB_SIZE);render_header();
                     assert(reads == 1 && titles == 1);
-                    int right=FB_WIDTH-1;
-                    for (int y=0; y<18; y++) for (int x=nx+25; x<=right; x++)
-                        assert(before[y*FB_WIDTH+x] == g_backbuffer[y*FB_WIDTH+x]);
-                    const uint16_t *row=&g_backbuffer[(ny+6)*FB_WIDTH+nx];
+                    for (int y=0; y<UI_CONTENT_Y; y++) for (int x=0; x<FB_WIDTH; x++)
+                        if (x<bx || x>=bx+21 || y<by || y>=by+11)
+                            assert(before[y*FB_WIDTH+x] == g_backbuffer[y*FB_WIDTH+x]);
+                    const uint16_t *row=&g_backbuffer[(by+5)*FB_WIDTH+bx];
                     bool filled = mode == BATTERY_DISPLAY_FILLED;
-                    assert(row[24] == (filled ? fill : RGB_WHITE));      /* the terminal */
+                    assert(row[20] == (filled ? fill : RGB_WHITE));      /* the terminal */
                     assert(row[0] == (filled ? fill : RGB_WHITE));       /* the left edge */
                     int pct = levels[level] > 100 ? 100 : levels[level];
                     if (pct == 100) {
-                        assert(filled ? row[22] == fill : row[20] != g_backbuffer[(ny+1)*FB_WIDTH+nx+20]);
-                        /* all three digits: 1, 0, 0 at columns 4, 8 and 14, clear of both edges */
+                        /* 1, 0, 0 at columns 3, 7 and 12, clear of the shell on both sides */
                         uint16_t ink = filled ? (ui_footer_visible() ? g_theme.pal.status_bg : RGB_HEADER) : RGB_WHITE;
-                        assert(row[5] == ink && row[8] == ink && row[12] == ink && row[14] == ink && row[18] == ink);
-                        assert(row[3] != ink && row[19] != ink && row[7] != ink && row[13] != ink);
-                    } else if (filled) {
-                        assert(row[22] != fill);                         /* not full: a dim end */
+                        assert(row[4] == ink && row[7] == ink && row[10] == ink && row[12] == ink && row[15] == ink);
+                        assert(row[2] != ink && row[6] != ink && row[8] != ink && row[11] != ink && row[16] != ink);
                     }
+                    if (filled) assert((row[18] == fill) == (pct == 100)); /* not full: a dim end */
                 }
                 cases++;
             }
@@ -209,6 +205,6 @@ int main(void) {
     assert(get_settings_sub_count()==6);
     for (int row = 0; row < 6; row++)
         assert(settings_item_at(120, SETTINGS_LIST_Y + 21 + row * 42) == row);
-    printf("PASS: %d icon/percentage pairs, identical pixels outside 21x11 battery slot; the number inside the battery at 0 to 100%%; centred titles, markers and full warning text; one read; no simultaneous icon; seven-language translations, Power screen values/icons; setting cycle/persistence/range/geometry\n",cases);
+    printf("PASS: %d icon/percentage pairs, identical pixels outside 21x11 battery slot; the number inside the same slot at 0 to 100%%; centred titles, markers and full warning text; one read; no simultaneous icon; seven-language translations, Power screen values/icons; setting cycle/persistence/range/geometry\n",cases);
     free(before);free(g_fb_mem);
 }
