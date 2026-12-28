@@ -1341,6 +1341,7 @@ __attribute__((weak)) const char *app_page_id(void) { return NULL; }
 __attribute__((weak)) const char *app_page_name(void) { return NULL; }
 __attribute__((weak)) bool app_page_open(void) { return false; }
 __attribute__((weak)) void app_page_toggle(void) {}
+__attribute__((weak)) void app_open_with(const char *act_id) { (void)act_id; }
 
 /* Draws the current state into g_backbuffer. Shared by the remote and the host renderer. */
 void render_frame(void) {

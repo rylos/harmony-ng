@@ -18,6 +18,9 @@
  *   - the app page: the setting offers an app whose manifest says so, a swipe opens it between the
  *     activities and the running activity, it starts and stops with the page, the app hands over to
  *     the main page before or after it, a long sleep starts it again, a crash or a stop goes back
+ *   - the app an activity opens with (RF_MSG_ACT_APP): once, when this remote started the activity and
+ *     it runs, or on a tap on it in the list; not for a start from elsewhere, a wake or after Back; it
+ *     ends with the activity; without it, or when it does not start, the activity's page shows
  *   - every app its own uid: ids that shared one under the old hash ("a34", "qay") do not
  *   - an app that leaves too little room on /data or /tmp is stopped
  *   - its limits as the app sees them (oom_score_adj 1000, RLIMIT_AS), a process of its uid left
@@ -49,6 +52,8 @@
 #include "remote_app_proto.h"
 #include "remote_plugin.h"
 #include "remote_plugin_app.h"
+#include "remote_rf.h"
+#include "remote_rf_sync.h"
 #include "remote_state.h"
 #include "remote_fb.h"
 #include "remote_ui.h"
@@ -64,6 +69,8 @@ static int failed;
 
 /* the remote's clock, set forward by the test */
 static uint64_t s_clock_ms;
+uint64_t __real_get_boot_ms(void);
+uint64_t __wrap_get_boot_ms(void) { return __real_get_boot_ms() + s_clock_ms; }
 uint64_t __real_get_monotonic_ms(void);
 uint64_t __wrap_get_monotonic_ms(void) { return __real_get_monotonic_ms() + s_clock_ms; }
 
@@ -214,6 +221,8 @@ static int app_main(void) {
     snprintf(line, sizeof(line), "env id=%s lang=%s entry=%s fd=%s canvas=%s cwd=%s",
              getenv("HNG_APP_ID"), getenv("HNG_LANG"), getenv("HNG_ENTRY"), getenv("HNG_APP_FD"),
              getenv("HNG_CANVAS_FD"), cwd);
+    app_log(line);
+    snprintf(line, sizeof(line), "args=%s.", args ? args : "");
     app_log(line);
     bool seq = getsockopt(HNG_APP_FD, SOL_SOCKET, SO_TYPE, &type, &tl) == 0 && type == SOCK_SEQPACKET;
     bool canvas = fstat(HNG_CANVAS_FD, &st) == 0 && st.st_size == HNG_CANVAS_BYTES;
@@ -599,6 +608,212 @@ static void test_page(void) {
     RUN_UNTIL(!remote_plugin_app_running(NULL), 4000);
 }
 
+/* ---------------------------------------------------------------- the app an activity opens with */
+
+static void hub_frame(uint8_t type, const uint8_t *p, size_t len) {
+    static uint8_t seq = 100;
+    rf_frame_t f;
+    rf_build_frame(&f, 1, type, seq++, 0, p, len);
+    handle_hub_frame_remote(&f);
+}
+
+static void hub_activity(const char *id, uint8_t state) {
+    uint8_t p[25] = {0};
+    memcpy(p, id, strlen(id));
+    p[3] = 'X';
+    p[24] = state;
+    hub_frame(RF_MSG_ACTIVITY_SYNC, p, 25);
+}
+
+static void push_activities(bool apps) {
+    static const char *const act[][2] = { { "5", "game" }, { "6", "" }, { "7", "missing" }, { "8", "game" } };
+    uint8_t p[25] = {0};
+    hub_frame(RF_MSG_CONFIG_END, p, 4);
+    for (int i = 0; i < 4; i++) {
+        uint8_t c[25] = { (uint8_t)i, 4, 1, (uint8_t)act[i][0][0], 0, 0, 'A' };
+        hub_frame(RF_MSG_ACTIVITY_LIST_CHUNK, c, 25);
+    }
+    for (int i = 0; apps && i < 4; i++) {
+        uint8_t c[17] = { (uint8_t)i };
+        if (!act[i][1][0]) continue;
+        memcpy(&c[1], act[i][1], strlen(act[i][1]));
+        hub_frame(RF_MSG_ACT_APP, c, 17);
+    }
+    p[0] = 1;
+    hub_frame(RF_MSG_CONFIG_END, p, 4);
+    g_is_syncing_config = false;
+}
+
+static bool opened(const char *args) {
+    char want[24];
+    snprintf(want, sizeof(want), "args=%s.", args);
+    RUN_UNTIL(has("msg 81") && has(want), 3000);
+    return remote_plugin_app_running("game") && remote_plugin_app_foreground() && has("entry=activity") && has(want);
+}
+
+static bool stays_shut(void) {
+    RUN_UNTIL(false, 400);
+    return !remote_plugin_app_running(NULL);
+}
+
+static void app_gone(void) {
+    remote_plugin_app_stop_id(NULL);
+    RUN_UNTIL(!remote_plugin_app_running(NULL), 4000);
+    clear_events();
+}
+
+/* the activity runs, started here (the Hub says when it began and when it is done) */
+static void start_here(const char *id) {
+    trigger_activity_switch(id, "X");
+    hub_activity(id, RF_ACT_SYNC_STARTING);
+    hub_activity(id, RF_ACT_SYNC_COMPLETE);
+}
+
+static void test_open_with(void) {
+    g_current_view = VIEW_ACTIVITIES;
+    g_initial_sync_received = true;
+    snprintf(g_active_activity_id, sizeof(g_active_activity_id), "-1");
+    push_activities(true);
+    app_gone();
+
+    trigger_activity_switch("5", "X");
+    hub_activity("5", RF_ACT_SYNC_STARTING);
+    CHECK(stays_shut(), "the activity still starts: no app yet");
+    hub_activity("5", RF_ACT_SYNC_COMPLETE);
+    CHECK(opened("5"), "it runs: its app opens, and knows the activity");
+    CHECK(g_current_view == VIEW_DEVICES, "over the activity's page");
+
+    /* closed: it stays closed */
+    remote_plugin_app_key(KEY_BACK, HNG_KEY_PRESS);
+    remote_plugin_app_key(KEY_BACK, HNG_KEY_RELEASE);
+    app_gone();
+    CHECK(stays_shut() && g_current_view == VIEW_DEVICES, "closed by the user: the activity's page, and it stays");
+    g_screen_on = false;
+    remote_plugin_app_tick();
+    s_clock_ms += 30000;
+    g_screen_on = true;
+    hub_activity("5", RF_ACT_SYNC_QUERY);
+    CHECK(stays_shut(), "the screen wakes: no app");
+    push_activities(true);
+    CHECK(stays_shut(), "nor after a config push");
+    for (int i = 0; i < g_activity_count; i++) if (strcmp(g_activities[i].id, "5") == 0) request_activity_tap(i, false);
+    CHECK(opened("5"), "a tap on the running activity in the list opens it again");
+
+    /* another activity: the app ends with its own */
+    trigger_activity_switch("6", "X");
+    remote_plugin_app_tick();
+    CHECK(!remote_plugin_app_foreground(), "another activity starts here: the app goes at once");
+    hub_activity("6", RF_ACT_SYNC_STARTING);
+    hub_activity("6", RF_ACT_SYNC_COMPLETE);
+    CHECK(stays_shut() && g_current_view == VIEW_DEVICES, "an activity without an app opens its page");
+
+    clear_events();
+    start_here("5");
+    CHECK(opened("5"), "started again: it opens again");
+    clear_events();
+    start_here("8");
+    CHECK(opened("8"), "from one activity with the app to another: a new start of it, for that one");
+    trigger_activity_switch("-1", "Off");
+    remote_plugin_app_tick();
+    CHECK(!remote_plugin_app_foreground(), "Off: the app goes");
+    hub_activity("-1", RF_ACT_SYNC_STARTING);
+    hub_activity("-1", RF_ACT_SYNC_COMPLETE);
+    CHECK(stays_shut() && g_current_view == VIEW_ACTIVITIES, "and the activity list shows");
+
+    /* started elsewhere */
+    clear_events();
+    hub_activity("5", RF_ACT_SYNC_STARTING);
+    hub_activity("5", RF_ACT_SYNC_COMPLETE);
+    CHECK(stays_shut() && g_current_view == VIEW_DEVICES, "an activity started elsewhere opens its page only");
+    start_here("8");
+    CHECK(opened("8"), "the app runs");
+    hub_activity("6", RF_ACT_SYNC_STARTING);
+    hub_activity("6", RF_ACT_SYNC_COMPLETE);
+    CHECK(stays_shut(), "another activity started elsewhere ends the app too");
+    trigger_activity_switch("5", "X");
+    hub_activity("8", RF_ACT_SYNC_STARTING);
+    remote_plugin_app_tick();
+    hub_activity("8", RF_ACT_SYNC_COMPLETE);
+    CHECK(stays_shut(), "another one starts elsewhere instead of the one asked for here: no app");
+    hub_activity("5", RF_ACT_SYNC_STARTING);
+    hub_activity("5", RF_ACT_SYNC_COMPLETE);
+    CHECK(stays_shut(), "nor when that one is started elsewhere after it");
+    start_here("6");
+    RUN_UNTIL(false, 100);
+    trigger_activity_switch("5", "X");
+    hub_activity("5", RF_ACT_SYNC_STARTING);
+    hub_activity("6", RF_ACT_SYNC_COMPLETE);
+    CHECK(stays_shut() && g_current_view == VIEW_DEVICES, "a start that failed and ends on the old activity: no app");
+
+    /* the screen went dark meanwhile */
+    clear_events();
+    trigger_activity_switch("5", "X");
+    hub_activity("5", RF_ACT_SYNC_STARTING);
+    g_screen_on = false;
+    hub_activity("5", RF_ACT_SYNC_COMPLETE);
+    CHECK(stays_shut(), "dark when it runs: nothing starts");
+    g_screen_on = true;
+    CHECK(opened("5"), "the app is there at the first look");
+    start_here("6");
+    CHECK(stays_shut(), "over");
+    trigger_activity_switch("5", "X");
+    hub_activity("5", RF_ACT_SYNC_STARTING);
+    g_screen_on = false;
+    hub_activity("5", RF_ACT_SYNC_COMPLETE);
+    RUN_UNTIL(false, 100);
+    s_clock_ms += 130000;
+    g_screen_on = true;
+    CHECK(stays_shut(), "but not at a look much later");
+
+    /* the user is somewhere else by then */
+    start_here("6");
+    trigger_activity_switch("5", "X");
+    g_is_switching_activity = false; /* its time ran out before the Hub's word */
+    remote_show_switch_target();
+    CHECK(stays_shut(), "the Hub has not said that it runs: no app");
+    g_current_view = VIEW_SETTINGS;
+    hub_activity("5", RF_ACT_SYNC_COMPLETE);
+    CHECK(stays_shut() && g_current_view == VIEW_SETTINGS, "the user is in Settings: no app over them");
+    g_current_view = VIEW_DEVICES;
+    CHECK(stays_shut(), "nor when they come back");
+    start_here("6");
+    trigger_activity_switch("5", "X");
+    g_is_switching_activity = false;
+    remote_show_switch_target();
+    RUN_UNTIL(false, 100);
+    clear_events();
+    hub_activity("5", RF_ACT_SYNC_COMPLETE);
+    CHECK(opened("5"), "the Hub's word comes later: the app opens then");
+
+    /* no such app, and one that does not start */
+    g_notice_msg[0] = '\0';
+    start_here("7");
+    CHECK(stays_shut() && g_current_view == VIEW_DEVICES && !g_notice_msg[0], "an app that is not there: the activity's page, without a word");
+    unlink(RPLUGIN_APP_DIR "/game/bin/app");
+    if (symlink("/nothing", RPLUGIN_APP_DIR "/game/bin/app") != 0) perror("symlink");
+    start_here("5");
+    RUN_UNTIL(false, 600);
+    CHECK(stays_shut() && g_current_view == VIEW_DEVICES, "an app that does not start: the same, and it is not tried again");
+    manifest("\"dpad\",\"back\",\"touch\"");
+
+    /* as before: an app opened with an activity that does not name it stays when the activity ends */
+    start_here("6");
+    RUN_UNTIL(!remote_plugin_app_running(NULL), 2000);
+    CHECK(remote_plugin_app_launch("game", RF_PLUGIN_ENTRY_ACTIVITY, "6", false) == 0, "the picker opens an app in an activity");
+    hub_activity("-1", RF_ACT_SYNC_STARTING);
+    hub_activity("-1", RF_ACT_SYNC_COMPLETE);
+    RUN_UNTIL(false, 400);
+    CHECK(remote_plugin_app_running("game"), "it goes on when that activity ends");
+    app_gone();
+    push_activities(false);
+    start_here("5");
+    CHECK(stays_shut() && g_current_view == VIEW_DEVICES, "a push without apps: the page, as before");
+    start_here("-1");
+    g_active_activity_id[0] = '\0';
+    clear_events();
+    s_nsent = 0;
+}
+
 int main(void) {
     if (getenv("HNG_APP_ID")) return app_main();
 
@@ -725,6 +940,7 @@ int main(void) {
 
     test_frames();
     test_page();
+    test_open_with();
 
     /* a child that left the app's process group ends with the app */
     unlink(TEST_ROOT "/escaped.pid");

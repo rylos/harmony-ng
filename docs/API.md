@@ -2399,9 +2399,10 @@ Switches to or starts the target activity sequence.
   `switchedDurationMs` and `trueEndMs` count them; after the `Switched` step each of them is a
   background step with its own `relativeOffsetMs`, and the steps after the macro move by its
   length. A cancel (4.5) stops them as any other step. A command step of the macro with
-  `stopOnError` that cannot be sent counts in `failedSteps` and the rest of that macro is not sent
-  (logged); the sequence goes on with its next step. A plugin's `"ok": false` reply is not waited
-  for here. The rules that look at a step's name (devices both activities use, the power steps a
+  `stopOnError` that cannot be sent, or that its plugin answers with `"ok": false`, counts in
+  `failedSteps` and the rest of that macro is not sent (logged); the sequence goes on with its next
+  step. The macro's next step waits for the plugin's reply, here up to 5 s (as an `"acked"` step, 4.6);
+  no reply in that time does not end the macro. The rules that look at a step's name (devices both activities use, the power steps a
   device-power job took over) look at the macro's own name; Help (4.11) leaves out a power toggle
   inside a macro, as any other, and asks about it.
   A step that the device state would leave out now (4.6b) is listed with `"notSent"` and the reason
@@ -2645,7 +2646,19 @@ Not to be confused with `POST /ir/device-power`: that older name is an alias of
     activity waits for it before its own steps; only when a command goes out and the device
     state does not show the device on already (below);
   - off: the close of the device's Bluetooth link (`disconnect_host`, 6.4) when it has a
-    Bluetooth host, as an activity's power off closes it. It goes out also for a device without
+    Bluetooth host, as an activity's power off closes it. It comes last when a power command goes
+    over Bluetooth (a macro with such a command or a Bluetooth script too). Else it comes first, and
+    when the link is open the power commands wait 5 s after it: the device ends the connection
+    itself, and one that goes to sleep before that may not connect again. When the Hub closed the link
+    less than 5 s ago, they wait for the rest of the 5 s. In an activity the power
+    commands of the other devices go out meanwhile, and these follow after the switch (`sending`).
+    Exception: power commands that something confirms (over HTTP, Home Assistant or a plugin) or that
+    are a macro. They go out before the switch, after those of the other devices, and hold up the
+    steps of the next activity: all their links are closed first, then there is one wait of 5 s.
+    A power command in an activity's own stop sequence, or for a device that the next start sequence
+    uses, keeps its place, and the link is closed after it: there, put a `Disconnect` step with a
+    delay of 5 s before the command.
+    The close goes out also for a device without
     power commands, with `isPowerAlwaysOn`, or whose power toggle was left out as
     `already_off`: such a power off can have that one step, and then answers `started`.
   The activity rules that only make sense between two activities (devices both use, power steps
@@ -2978,7 +2991,9 @@ Saves activity configuration with start and stop sequence steps.
         open that long;
       - the source gives no value, cannot see the device, or its value is from before the command or can
         be: nobody knows, so nothing is made up: the result is the transport's (`sent`
-        or `acked`) with the reason "device state unknown", and the sequence goes on. The same at once,
+        or `acked`) with the reason "device state unknown", and the sequence goes on. So it is for `off`
+        on a `bt_link` device whose link was closed before the command, as the Hub does for a power off
+        that does not go over Bluetooth (4.4b). The same at once,
         "no state source", for a device that has lost its state source since the step was saved.
 
       A command that fails or is `skipped` (a Bluetooth host that is not connected) has failed as for an
@@ -5067,7 +5082,11 @@ Returns physical button and screen mappings for the remote in the slot (1 to 6).
   open the commands, as does a remote whose software predates it. A map saved before `startPage`
   may have `"numpadFirst": true`, read as `"startPage": "numpad"` when there is no `startPage`;
   the web UI replaces it with `startPage` at its next save. The copy to a remote without a screen
-  drops both),
+  drops them and `startApp`), `startApp` (the id of an app on the remote, `"roon"`: it opens over the activity's page when
+  the activity was started on that remote and runs, and on a tap on it in the activity list; it is closed
+  when another activity starts or Off. Not for `"-1"`. An app that is not there leaves the page, as does a
+  remote whose software predates it. The web app sets it (**App** under the number pad); the legacy web UI
+  has no field for it and keeps it),
   `favoritesEnabled`, `favorites` (an
   array of up to 48 `{label, deviceId, command, icon}` objects, the activity's favourites grid),
   `favoritesIconOnly` (the grid without labels), `numpadDevice` (a device id: the device the

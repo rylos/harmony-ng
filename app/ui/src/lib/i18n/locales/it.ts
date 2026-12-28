@@ -1123,6 +1123,11 @@ const it: Catalog = {
     start_page_commands: 'Comandi',
     start_page_numpad: 'Tastierino numerico',
     start_page_favorites: 'Preferiti',
+    start_app: 'App',
+    start_app_hint:
+      "Si apre sopra quella pagina quando l'attività viene avviata su questo telecomando, e si chiude con l'attività.",
+    start_app_none: 'Nessuna',
+    start_app_missing: '{app} (non presente su questo telecomando)',
     numpad_device: 'I tasti numerici vanno a',
     numpad_device_hint:
       'Un tasto assegnato qui ha la precedenza; gli altri inviano il comando del dispositivo con il nome del tasto.',
@@ -3380,12 +3385,13 @@ const it: Catalog = {
     state: 'Bridge',
     connected: 'Connesso',
     disconnected: 'Non connesso',
+    not_set_up: 'Non configurato',
     connected_since: 'Connesso dal {time}',
     left_at: 'Disconnesso il {time}',
     instance: 'Istanza',
     none_linked: 'Nessuna collegata',
     link_hint:
-      'Nessuna istanza di Home Assistant è collegata. Per collegarne una, attiva l’accesso, crea un token di accesso con il ruolo Amministratore in Utenti e accesso e aggiungi l’integrazione Harmony-NG in Home Assistant.',
+      'Nessuna istanza di Home Assistant è collegata. Per collegarne una, attiva l’accesso, crea un token di accesso con il ruolo Amministratore in Utenti e accesso e aggiungi l’integrazione Harmony-NG in Home Assistant. Poi apri lì Configura nell’integrazione, scegli «Export to Harmony-NG» e seleziona almeno un’entità: il bridge si connette con la prima esportazione.',
     copy_id: 'Copia ID istanza',
     devices: 'Dispositivi',
     devices_count: {

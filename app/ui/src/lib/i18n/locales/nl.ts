@@ -1127,6 +1127,11 @@ const nl: Catalog = {
     start_page_commands: 'Opdrachten',
     start_page_numpad: 'Numeriek toetsenblok',
     start_page_favorites: 'Favorieten',
+    start_app: 'App',
+    start_app_hint:
+      'Opent over die pagina als de activiteit op deze afstandsbediening wordt gestart, en sluit met de activiteit.',
+    start_app_none: 'Geen',
+    start_app_missing: '{app} (niet op deze afstandsbediening)',
     numpad_device: 'Cijfertoetsen gaan naar',
     numpad_device_hint:
       'Een hier toegewezen toets gaat voor; de andere sturen het gelijknamige commando van het apparaat.',
@@ -3408,12 +3413,13 @@ const nl: Catalog = {
     state: 'Bridge',
     connected: 'Verbonden',
     disconnected: 'Niet verbonden',
+    not_set_up: 'Niet ingesteld',
     connected_since: 'Verbonden sinds {time}',
     left_at: 'Vertrokken op {time}',
     instance: 'Instantie',
     none_linked: 'Geen gekoppeld',
     link_hint:
-      'Er is geen Home Assistant-instantie gekoppeld. Schakel aanmelden in, maak een toegangstoken met de rol Beheerder aan onder Gebruikers en toegang en voeg de Harmony-NG-integratie toe in Home Assistant.',
+      'Er is geen Home Assistant-instantie gekoppeld. Schakel aanmelden in, maak een toegangstoken met de rol Beheerder aan onder Gebruikers en toegang en voeg de Harmony-NG-integratie toe in Home Assistant. Open daar daarna Configureren bij de integratie, kies ‘Export to Harmony-NG’ en selecteer minstens één entiteit: de bridge maakt verbinding bij de eerste export.',
     copy_id: 'Instantie-ID kopiëren',
     devices: 'Apparaten',
     devices_count: {

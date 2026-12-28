@@ -430,7 +430,7 @@ A plugin may confirm or refuse a command by sending an `AF_UNIX` `SOCK_DGRAM` JS
 | `ok` | `boolean` | **Required.** `true` if the device accepted the command, `false` if refused or failed. |
 | `reason` | `string` | Optional human-readable error/refusal reason (max 127 bytes, control characters stripped). |
 
-Three things in the Hub wait for the reply: a sequence step with `stopOnError` (up to 2 s), a step of an activity or a power sequence with `"complete": "acked"` (up to 5 s, `docs/API.md` 4.6), and the [question of a remote's app](#optional-questions-of-remote-apps-the-app-command) (up to 5 s). For the second, `ok` `true` completes the step, and `ok` `false` is a failure the user can have retried, asked about, or end the switch. A `"complete": "verified"` step waits for the device's state instead, but an `ok` `false` ends its wait as a failure. So send the reply when the device answered, not when the datagram arrived.
+Three things in the Hub wait for the reply: a sequence step with `stopOnError` (up to 2 s, up to 5 s when an activity or a power sequence runs the sequence), a step of an activity or a power sequence with `"complete": "acked"` (up to 5 s, `docs/API.md` 4.6), and the [question of a remote's app](#optional-questions-of-remote-apps-the-app-command) (up to 5 s). For the second, `ok` `true` completes the step, and `ok` `false` is a failure the user can have retried, asked about, or end the switch. A `"complete": "verified"` step waits for the device's state instead, but an `ok` `false` ends its wait as a failure. So send the reply when the device answered, not when the datagram arrived.
 
 Every other step of an activity or a power sequence listens for the reply without waiting: an `ok` `false` within 5 s counts as a failed step (`failedSteps`), and a power command refused that way does not count its device as switched. A plugin that sends no replies loses nothing: its commands count as sent.
 
@@ -627,7 +627,7 @@ A `default_commands` or `optional_commands` entry with `"transport": "macro"` is
 ```
 
 - 1 to 32 steps. A command step names an entry of `default_commands` that is not a sequence itself; leave `transport`, `plugin` and `commandId` out, the Hub fills them in. The install is refused otherwise.
-- `"stopOnError": true` ends the sequence when the command cannot be sent to the plugin or the plugin replies `"ok": false` (see [the reply datagram](#optional-reply-datagram-to-harmony_hub_socket)) within 2 s. Without a reply in that time the sequence goes on, so a command made to guard the following steps must reply.
+- `"stopOnError": true` ends the sequence when the command cannot be sent to the plugin or the plugin replies `"ok": false` (see [the reply datagram](#optional-reply-datagram-to-harmony_hub_socket)) within 2 s (5 s when an activity or a power sequence runs the sequence). Without a reply in that time the sequence goes on, so a command made to guard the following steps must reply.
 - On a device made from a template, a command name exists once: when the template has its own command (infrared, HTTP) with the name of one of yours, that one can take its place, and a step with that name sends it. `stopOnError` then waits for no reply.
 - A `delay` is 1 to 120000 ms.
 - Firmware older than this feature sends the entry to the plugin as a plain command: set `min_harmony_version`. Development builds made after v4.0.0 that have sequences but not this feature run the sequence without `stopOnError`.

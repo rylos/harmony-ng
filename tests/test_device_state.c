@@ -390,6 +390,16 @@ static void test_bt_link(void) {
     bt(A, 0, "hub", 163000, 1, 163000);
     CHECK(ent("2")->power == DS_P_UNKNOWN && !ent("2")->available, "closed by the Hub itself: unknown, not available");
     CHECK(device_state_link(A) == 0, "but the link is known to be down");
+    long long real = mono_ms(); /* what a power off waits for the device to end the connection (#1268) */
+    bt(A, 0, "hub", real - 2000, 1, real);
+    uint32_t rest = device_state_link_close_rest(A, 5000);
+    CHECK(rest > 1000 && rest <= 3000, "closed by the Hub 2 s ago: the rest of the 5 s");
+    bt(A, 0, "hub", real - 6000, 1, real);
+    CHECK(device_state_link_close_rest(A, 5000) == 0, "6 s ago: nothing");
+    bt(A, 0, "timeout", real, 1, real);
+    CHECK(device_state_link_close_rest(A, 5000) == 0, "not closed by the Hub: nothing");
+    bt(A, 1, NULL, real - 90000, 1, real);
+    CHECK(device_state_link_close_rest(A, 5000) == 5000, "up: all of it");
     bt(A, 1, NULL, 164000, 1, 164000);
     bt(A, 0, "host", 165000, 1, 165000);
     bt(A, 0, "failed", 166000, 1, 166000);

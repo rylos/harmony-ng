@@ -466,7 +466,8 @@ int hw_device_bt_host(const char *device_id, char *out, size_t outlen);
  * bytes; may be NULL): "default" when the device is not found */
 int hw_device_bt_host_inst(const char *device_id, char *out, size_t outlen, char *inst);
 /* Closes the Bluetooth link of a device's host (disconnect_host <addr> to hub_btstack), as the
- * stock firmware does after a Bluetooth device's power-off command. 0 when sent, -1 without a host. */
+ * stock firmware does after a Bluetooth device's power-off command; before one that does not go over
+ * Bluetooth (#1268). 0 when sent, -1 without a host. */
 int hw_device_bt_disconnect(const char *device_id);
 /* Connects a device's host when an activity with the device starts (connect_host to hub_btstack, for
  * its btReconnectDurationSec, 120 s without one). Not for a device with btAutoReconnect 0 or one that

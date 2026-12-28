@@ -1189,6 +1189,14 @@ static void *config_push_once(void *arg) {
                             rf_build_frame(&f, target_slot, RF_MSG_ACT_FLAGS, ++g_tx_seq, RF_FLAG_ACK_REQ, ap, alen);
                             push_queue_add(&queue[t], &f);
                         }
+                        const cJSON *jsa = ci > 0 ? cJSON_GetObjectItemCaseSensitive(aobj, "startApp") : NULL;
+                        if (cJSON_IsString(jsa) && rf_plugin_id_valid(jsa->valuestring) &&
+                            (g_remote_versions[target_slot - 1].caps9 & RF_CAP9_ACT_APPS)) {
+                            uint8_t ap[1 + RF_PLUGIN_ID_MAX] = { (uint8_t)(ci - 1) };
+                            memcpy(&ap[1], jsa->valuestring, strlen(jsa->valuestring));
+                            rf_build_frame(&f, target_slot, RF_MSG_ACT_APP, ++g_tx_seq, RF_FLAG_ACK_REQ, ap, sizeof(ap));
+                            push_queue_add(&queue[t], &f);
+                        }
                     }
                 }
 

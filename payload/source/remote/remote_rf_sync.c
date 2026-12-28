@@ -465,6 +465,7 @@ static void handle_hub_frame_body(const rf_frame_t *f) {
                 g_rf_activities[idx].icon_id = icon_id;
                 g_rf_activities[idx].dev_count = 0; /* RF_MSG_ACT_DEVICES_CHUNK follows on Hubs that send it */
                 g_rf_activities[idx].ui_flags = 0;
+                g_rf_activities[idx].start_app[0] = '\0';
                 memset(g_rf_activities[idx].nav_keys, 0, sizeof(g_rf_activities[idx].nav_keys));
                 map_icon_type_to_str(itype, g_rf_activities[idx].name, g_rf_activities[idx].icon, sizeof(g_rf_activities[idx].icon));
                 if (idx >= g_rf_activity_count) g_rf_activity_count = idx + 1;
@@ -492,6 +493,18 @@ static void handle_hub_frame_body(const rf_frame_t *f) {
             rf_build_ack(&ack, g_remote_slot, f->seq, 0x00);
             rf_send_frame(&ack);
             g_screen_dirty = true;
+            break;
+        }
+
+        case RF_MSG_ACT_APP: {
+            sync_touch_chunk();
+            char app[RF_PLUGIN_ID_MAX + 1] = {0};
+            memcpy(app, &f->payload[1], RF_PLUGIN_ID_MAX);
+            if (f->payload[0] < g_rf_activity_count && rf_plugin_id_valid(app))
+                snprintf(g_rf_activities[f->payload[0]].start_app, sizeof(app), "%s", app);
+            rf_frame_t ack;
+            rf_build_ack(&ack, g_remote_slot, f->seq, 0x00);
+            rf_send_frame(&ack);
             break;
         }
 

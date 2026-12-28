@@ -671,6 +671,7 @@ void save_rf_config(void) {
         if (g_rf_activities[i].ui_flags) {
             cJSON_AddNumberToObject(a, "ui_flags", g_rf_activities[i].ui_flags);
         }
+        if (g_rf_activities[i].start_app[0]) cJSON_AddStringToObject(a, "start_app", g_rf_activities[i].start_app);
         for (int r = 0; r < RF_NAV_ROLE_COUNT; r++) {
             if (!g_rf_activities[i].nav_keys[r]) continue;
             cJSON *jn = cJSON_AddArrayToObject(a, "nav_keys");
@@ -883,6 +884,8 @@ void load_rf_config(void) {
                 }
                 cJSON *juif = cJSON_GetObjectItem(a, "ui_flags");
                 ra->ui_flags = (juif && cJSON_IsNumber(juif)) ? (uint8_t)juif->valueint : 0;
+                cJSON *jsa = cJSON_GetObjectItem(a, "start_app");
+                copy_str(ra->start_app, sizeof(ra->start_app), cJSON_IsString(jsa) ? jsa->valuestring : "");
                 memset(ra->nav_keys, 0, sizeof(ra->nav_keys));
                 cJSON *jnk = cJSON_GetObjectItem(a, "nav_keys");
                 for (int k = 0; k < RF_NAV_ROLE_COUNT && cJSON_IsArray(jnk); k++) {

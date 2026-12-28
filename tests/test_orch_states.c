@@ -150,6 +150,7 @@ int orch_build_off_resend(orch_step_t *steps, size_t max, size_t *count_out) {
     return 0;
 }
 
+void hw_plugin_last_req_id(char *out, size_t len) { if (len) out[0] = '\0'; }
 /* the sends ("Missing" cannot be sent), the last progress frame */
 static char s_sent[512];
 static int s_nsent;

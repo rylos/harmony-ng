@@ -3,6 +3,7 @@
 #include "utf8_cut.h"
 #include "orchestrator_queue.h"
 #include "hw_action.h"
+#include "plugin_ipc.h"
 #include "ha_command.h"
 #include "step_value.h"
 #include "step_contract.h"
@@ -522,13 +523,21 @@ static orch_tail_state_t tail_state(const orch_bg_step_t *b, uint64_t now) {
 }
 
 /* A Switched marker is reached at now: the tail steps anchored on it (1: the stop's, 4: the
- * start's) get their times */
+ * start's) get their times. The marker can come earlier than planned (a warm-up left out): the steps that
+ * wait for the close of a Bluetooth link then move back together, to its end. */
 static void tail_anchor(int anchor, uint64_t now) {
     pthread_mutex_lock(&g_bg_lock);
     for (size_t b = 0; b < g_bg_len; b++) {
         if (g_bg_queue[b].anchor_step != anchor) continue;
         g_bg_queue[b].plan_offset_ms = g_bg_queue[b].relative_offset_ms;
         g_bg_queue[b].target_time_ms = now + g_bg_queue[b].relative_offset_ms;
+        if (!g_bg_queue[b].not_before_ms) continue;
+        size_t first = 0; /* the device's first step */
+        while (strcmp(g_bg_queue[first].close_dev, g_bg_queue[b].close_dev) != 0) first++;
+        const uint64_t due = now + g_bg_queue[first].plan_offset_ms;
+        if (g_bg_queue[b].not_before_ms <= due) continue;
+        g_bg_queue[b].relative_offset_ms += (uint32_t)(g_bg_queue[b].not_before_ms - due);
+        g_bg_queue[b].target_time_ms += g_bg_queue[b].not_before_ms - due;
     }
     pthread_mutex_unlock(&g_bg_lock);
 }
@@ -1433,7 +1442,7 @@ static int execute_step(const orch_step_t *step, const step_from_t *from, step_s
     hctx.value = step_val;
     hctx.step_token = from->token;
     hctx.hold_event = step->complete == STEP_COMPLETE_VERIFIED;
-    hctx.want_reply = step->complete == STEP_COMPLETE_ACKED || hctx.hold_event;
+    hctx.want_reply = step->complete == STEP_COMPLETE_ACKED || step->macro_stop || hctx.hold_event;
     ctx_does(&hctx, step);
     hctx.macro_seq = macro_seq_of(step);
     ha_send_ctx_t *hprev = ha_ctx_push(&hctx);
@@ -1801,6 +1810,8 @@ static seen_t verify_look(const orch_step_t *step, const device_view_t *v, uint6
         else if (v->shown_input[0] || v->shown_power != 0) return SEEN_NOTHING;
         break;
     default:
+        /* a link the Hub closed before the command (#1268) says nothing about the command */
+        if (step->verify != STEP_VERIFY_ON && v->link && v->shown_power < 0 && v->read_ms <= (long long)sent_ms) return SEEN_NOTHING;
         if (v->power == (step->verify == STEP_VERIFY_ON)) return SEEN_IT;
         if (v->shown_power != (step->verify != STEP_VERIFY_ON)) return SEEN_NOTHING;
         break;
@@ -1971,7 +1982,8 @@ static void estimate_input(const orch_step_t *step, const step_end_t *end) {
  * nr: the number of its frame. Queue lock held once. Returns 1 when the queues
  * are still those the step came from; 0 when a cancel or a new sequence replaced them: the step's
  * result is nobody's, and the keys held are released. *end: what came of it; res RES_NONE only for
- * an "acked" or "verified" step whose transport has not answered (its token is in g_flight). */
+ * an "acked" or "verified" step, or a stopOnError step to a plugin, whose transport has not answered
+ * (its token is in g_flight). */
 static int send_step(const orch_step_t *step, int nr, int tail, step_end_t *end) {
     memset(end, 0, sizeof(*end));
     step_sent_t sent = {0, 0};
@@ -1988,6 +2000,12 @@ static int send_step(const orch_step_t *step, int nr, int tail, step_end_t *end)
     end->sent_ms = get_now_ms();
     end->rc = tail ? execute_step(step, &from, &sent) : send_main_step(step, &from, &sent);
     send_end();
+    if (step->macro_stop && !waits) { /* its macro goes on, or stops, by the reply of its plugin; no other
+                                       * transport's answer is looked at (docs/API.md 3.5) */
+        char req_id[PLUGIN_IPC_REQ_ID_MAX];
+        hw_plugin_last_req_id(req_id, sizeof(req_id));
+        waits = req_id[0] != '\0';
+    }
     /* most results are known by now; the listener has given them */
     orch_flight_t *f = sent.begun ? flight_add(step, from.token, tail, gen, job) : NULL;
     if (f) f->cmd_seq = sent.cmd_seq;
@@ -2094,7 +2112,8 @@ static void bg_next_at(size_t pos, uint64_t now) {
     pthread_mutex_unlock(&g_bg_lock);
 }
 
-/* A stopOnError step of a macro sent inline could not be sent: the rest of its macro is not sent,
+/* A stopOnError step of a macro sent inline could not be sent, or its plugin refused it: the rest of its
+ * macro is not sent,
  * as the macro runner stops (hw_macro.c) */
 static void bg_end_macro(uint16_t group) {
     pthread_mutex_lock(&g_bg_lock);
@@ -4312,6 +4331,12 @@ static void step_power_sent(const orch_step_t *step, unsigned token, uint32_t jo
     if (!step->power_dev[0]) return;
     uint64_t now = get_now_ms();
     int on = step->power_dir == ORCH_DIR_ON;
+    if (step->power_dir == ORCH_DIR_LINK) {
+        pthread_mutex_lock(&g_bg_lock);
+        for (size_t b = 0; b < g_bg_len; b++)
+            if (strcmp(g_bg_queue[b].close_dev, step->power_dev) == 0) g_bg_queue[b].not_before_ms = now + g_bg_queue[b].close_ms;
+        pthread_mutex_unlock(&g_bg_lock);
+    }
     if (step->power_dir != ORCH_DIR_LINK) {
         size_t i = power_cmd_find(step->power_dev);
         if (i == g_power_cmd_n) { /* a device that is not listed takes a new place, or the oldest one's */

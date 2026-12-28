@@ -409,6 +409,7 @@ are on the page of the button map (11.3), saved with it, since #1083.
 | 11.3.22 | Screen buttons: width (full, half, third), icon only, confirm with a second press (#421) | `renderRemoteScreenButtons` | ❌ | 7.4 | ☑ #619; icon only and confirm on device pages: #954 |
 | 11.3.23 | Long press and double press of a key, each with its own binding; long press time and double press window (#497) | `app/app_remotes_screen.js` | ❌ | 7.4 | ☑ #506, #540 |
 | 11.3.24 | Key layers: create, rename, delete, map a layer's keys; the Toggle Key Layer action, with its target layer and a feedback command for on and off (#497) | `app/app_remotes_screen.js` | ❌ | 7.4 | ☑ all but rename: #540; rename, in a sheet that refuses a bad or a taken name, the keys that toggle the layer following it (an activity's own layer keeps its name): #658 |
+| 11.3.25 | The app that opens with an activity on this remote (`startApp`), from the apps installed on it; a copy of the map to a remote without a screen leaves it out | — (new app only; the legacy UI keeps it when it saves) | ❌ | 7.4 | ☑ #1304 |
 
 ## 12. MQTT and Home Assistant
 

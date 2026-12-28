@@ -3268,7 +3268,7 @@ int hw_device_bt_disconnect(const char *device_id) {
     if (!hw_device_bt_host_inst(device_id, addr, sizeof(addr), inst)) return -1;
     char cmd[64];
     snprintf(cmd, sizeof(cmd), "disconnect_host %s\n", addr);
-    printf("[*] BT: closing the link of device %s (host %s) after its power off\n", device_id, addr);
+    printf("[*] BT: closing the link of device %s (host %s) for its power off\n", device_id, addr);
     fflush(stdout);
     /* Through the key pipe, behind the device's power-off key: over the command socket the
      * close could overtake the key still waiting in the pipe, and the device stayed on */

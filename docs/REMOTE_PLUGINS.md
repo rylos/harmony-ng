@@ -468,3 +468,7 @@ the apps with the remote's toolchain, packs each plugin, releases it and signs
   while an activity runs. It opens with `HNG_ENTRY=activity` and `HNG_ARGS=<activity id>`. The
   Activities and Devices keys leave it, as any app. It is not stopped when the activity ends
   elsewhere, so an app that cares follows `activity_state`.
+  An activity can name its app (**App** in the button map of the web app, `startApp` in docs/API.md): the remote that starts the
+  activity then opens it once the activity runs, with the same arguments, and closes it as soon as another
+  activity or Off starts. It does not open again after the user has closed it or when the remote wakes.
+  If the screen is off when the activity is ready, it opens at the next look within 2 minutes.

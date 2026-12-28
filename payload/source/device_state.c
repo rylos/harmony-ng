@@ -195,9 +195,9 @@ static bt_ack_link_t g_ev_links[BT_ACK_LINKS_MAX];
 static int g_ev_n;
 static int g_ev_on;
 static void ds_bt_links_locked(const bt_ack_link_t *links, int n, int alive, long long now);
-/* The hosts that were up when hub_btstack last said (device_state_link()); -1 it is not running */
-static char g_up_links[BT_ACK_LINKS_MAX][18];
-static int g_up_n = -1;
+/* The links as hub_btstack last said (device_state_link()); -1 it is not running */
+static bt_ack_link_t g_links[BT_ACK_LINKS_MAX];
+static int g_links_n = -1;
 static ds_reporter_t g_rep_ha;
 static ds_plugin_rep_t g_rep_plugins[DS_MAX_PLUGIN_REPORTERS];
 static long long g_report_gap_ms = DS_REPORT_GAP_MS;
@@ -551,9 +551,8 @@ static void ds_bt_entry(ds_entry_t *e, const bt_ack_link_t *links, int n, long l
 /* Every host's link (13.2), from hub_btstack's link events (bt_ack.c) or its status file.
  * alive: its process runs. Applied whole each time: a value that did not change marks nothing. */
 static void ds_bt_links_locked(const bt_ack_link_t *links, int n, int alive, long long now) {
-    g_up_n = alive ? 0 : -1;
-    for (int k = 0; alive && k < n && k < BT_ACK_LINKS_MAX; k++)
-        if (links[k].connected) snprintf(g_up_links[g_up_n++], sizeof(g_up_links[0]), "%.17s", links[k].addr);
+    g_links_n = alive ? 0 : -1;
+    for (int k = 0; alive && k < n && k < BT_ACK_LINKS_MAX; k++) g_links[g_links_n++] = links[k];
     for (int i = 0; i < g_n; i++) {
         ds_entry_t *e = &g_ent[i];
         if (e->source != STATE_SRC_BT_LINK) continue;
@@ -1747,10 +1746,23 @@ void device_state_view(const char *device, device_view_t *v) {
 
 int device_state_link(const char *bdaddr) {
     pthread_mutex_lock(&g_lock);
-    int up = g_up_n < 0 ? -1 : 0;
-    for (int k = 0; k < g_up_n; k++) up = up || strcasecmp(g_up_links[k], bdaddr) == 0;
+    int up = g_links_n < 0 ? -1 : 0;
+    for (int k = 0; k < g_links_n; k++) up = up || (g_links[k].connected && strcasecmp(g_links[k].addr, bdaddr) == 0);
     pthread_mutex_unlock(&g_lock);
     return up;
+}
+
+uint32_t device_state_link_close_rest(const char *bdaddr, uint32_t close_ms) {
+    long long now = mono_ms(), rest = 0;
+    pthread_mutex_lock(&g_lock);
+    for (int k = 0; k < g_links_n; k++) {
+        const bt_ack_link_t *l = &g_links[k];
+        if (strcasecmp(l->addr, bdaddr) != 0) continue;
+        long long left = l->connected ? close_ms : l->end == BT_ACK_END_HUB && l->ms > 0 ? l->ms + close_ms - now : 0;
+        if (left > rest) rest = left;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return rest > close_ms ? close_ms : (uint32_t)rest;
 }
 
 static sr_last_on_t g_last_on; /* g_lock */

@@ -1136,6 +1136,11 @@ const fr: Catalog = {
     start_page_commands: 'Commandes',
     start_page_numpad: 'Pavé numérique',
     start_page_favorites: 'Favoris',
+    start_app: 'Application',
+    start_app_hint:
+      "S'ouvre par-dessus cette page quand l'activité est lancée sur cette télécommande, et se ferme avec l'activité.",
+    start_app_none: 'Aucune',
+    start_app_missing: '{app} (absente de cette télécommande)',
     numpad_device: 'Les touches numériques vont à',
     numpad_device_hint:
       "Une touche affectée ici l'emporte ; les autres envoient la commande du même nom de l'appareil.",
@@ -3413,12 +3418,13 @@ const fr: Catalog = {
     state: 'Pont',
     connected: 'Connecté',
     disconnected: 'Non connecté',
+    not_set_up: 'Non configuré',
     connected_since: 'Connecté depuis {time}',
     left_at: 'Parti le {time}',
     instance: 'Instance',
     none_linked: 'Aucune liée',
     link_hint:
-      'Aucune instance Home Assistant n’est liée. Pour en lier une, activez la connexion, créez un jeton d’accès avec le rôle Administrateur dans Utilisateurs et accès et ajoutez l’intégration Harmony-NG dans Home Assistant.',
+      'Aucune instance Home Assistant n’est liée. Pour en lier une, activez la connexion, créez un jeton d’accès avec le rôle Administrateur dans Utilisateurs et accès et ajoutez l’intégration Harmony-NG dans Home Assistant. Ouvrez-y ensuite Configurer pour l’intégration, choisissez « Export to Harmony-NG » et sélectionnez au moins une entité : le pont se connecte à la première exportation.',
     copy_id: 'Copier l’ID d’instance',
     devices: 'Appareils',
     devices_count: {

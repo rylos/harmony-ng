@@ -534,6 +534,12 @@ static inline int rf_plugin_id_valid(const char *id) {
 #define RF_ACT_PAGES_MAX               4
 #define RF_ACT_PAGE_NAME_SIZE          20    /* with its end */
 
+/* Hub -> Remote: the app that opens when the remote started an activity ("startApp" of the activity in
+ * the remote map), one frame per activity that names one, only to a remote that reports RF_CAP9_ACT_APPS
+ * (ACK'd, counted as a config chunk). payload[0] = the activity, n of RF_MSG_ACTIVITY_LIST_CHUNK,
+ * payload[1..16] = the app's id, NUL-padded. */
+#define RF_MSG_ACT_APP                 0x4E
+
 /* The screen actions a physical key can do (navKeys in the remote map, RF_ACT_FLAG_NAV_KEYS) */
 #define RF_NAV_ROLE_UP                 0
 #define RF_NAV_ROLE_DOWN               1
@@ -677,6 +683,7 @@ static inline const char *rf_nav_legacy_key_name(int role) {
                                             (RF_HA_TEXT_RANGE), the state fields mode and fan mode and the
                                             room's temperature; an update to it brings a push */
 #define RF_CAP9_ACT_PAGES          0x40  /* takes RF_MSG_ACT_PAGE; an update to it brings a push */
+#define RF_CAP9_ACT_APPS           0x80  /* takes RF_MSG_ACT_APP; an update to it brings a push */
 
 /* The keys of the touch remotes' gesture screen (RF_MSG_BUTTON_PRESS), named by the Hub as the stock
  * remote named them (rf_keymap.c map_button_code()): a key map binds them like any other key */
@@ -745,7 +752,7 @@ static inline uint8_t rf_key_counter_next(uint8_t c) {
 #define RF_IS_HUB_SUBID(b) ((b) == RF_SUBID_HUB || (b) == RF_SUBID_HUB_ALT)
 
 /* Helper: validate received frame. A new message type must be added here (the last ones are
-   RF_MSG_STEP_STATE, RF_MSG_FIX_REQUEST, RF_MSG_FIX_STATUS and RF_MSG_ACT_PAGE), or the remote drops it before any handler sees it. */
+   RF_MSG_STEP_STATE, RF_MSG_FIX_REQUEST, RF_MSG_FIX_STATUS, RF_MSG_ACT_PAGE and RF_MSG_ACT_APP), or the remote drops it before any handler sees it. */
 static inline int rf_is_valid_frame(const uint8_t *raw, size_t len) {
     if (len >= 32 && raw[0] == RF_REPORT_ID && RF_IS_HUB_SUBID(raw[2])) {
         if ((raw[4] & 0xE0) == 0x40 || (raw[4] & 0xE0) == 0x60) {
@@ -755,7 +762,7 @@ static inline int rf_is_valid_frame(const uint8_t *raw, size_t len) {
                    (t >= RF_MSG_OTA_START && t <= RF_MSG_UI_STATE) ||
                    (t >= RF_MSG_BLOB_START && t <= RF_MSG_PLUGIN_DATA) || /* blobs, IR_PLAY (0x43), plugins */
                    (t == RF_MSG_DEVICE_CMD_ICONS) || (t == RF_MSG_KEY_FEEDBACK) || (t == RF_MSG_RECEIVER_INFO) ||
-                   (t >= RF_MSG_STEP_STATE && t <= RF_MSG_ACT_PAGE) ||
+                   (t >= RF_MSG_STEP_STATE && t <= RF_MSG_ACT_APP) ||
                    (t >= RF_MSG_HA_DEVICE && t <= RF_MSG_HA_STATE) ||
                    (t == RF_MSG_ACK || t == RF_MSG_PING);
         }
@@ -769,7 +776,7 @@ static inline int rf_is_valid_frame(const uint8_t *raw, size_t len) {
                    (t >= RF_MSG_OTA_START && t <= RF_MSG_UI_STATE) ||
                    (t >= RF_MSG_BLOB_START && t <= RF_MSG_PLUGIN_DATA) || /* blobs, IR_PLAY (0x43), plugins */
                    (t == RF_MSG_DEVICE_CMD_ICONS) || (t == RF_MSG_KEY_FEEDBACK) || (t == RF_MSG_RECEIVER_INFO) ||
-                   (t >= RF_MSG_STEP_STATE && t <= RF_MSG_ACT_PAGE) ||
+                   (t >= RF_MSG_STEP_STATE && t <= RF_MSG_ACT_APP) ||
                    (t >= RF_MSG_HA_DEVICE && t <= RF_MSG_HA_STATE) ||
                    (t == RF_MSG_ACK || t == RF_MSG_PING);
         }

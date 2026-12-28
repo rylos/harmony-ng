@@ -182,6 +182,7 @@ static void rec_clear(void) {
     s_t0 = get_now_ms();
 }
 
+void hw_plugin_last_req_id(char *out, size_t len) { if (len) out[0] = '\0'; }
 /* a send: "send <device>/<command>" ("Missing" cannot be sent: -6); Help's steps go out with
  * origin repair ("send repair <device>/<command>") */
 int hw_device_command_send_ref(const char *target, int match_mode, const char *command_id, const char *command,

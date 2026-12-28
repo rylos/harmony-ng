@@ -1123,7 +1123,7 @@ int http_api_remotes_handle(int client_fd, const char *method, const char *clean
                 if (mj) {
                     static const char *const screen_only_act_keys[] = {
                         "screen_buttons", "favorites", "favoritesEnabled", "favoritesIconOnly", "numpadFirst", "startPage",
-                        "deviceOrder", "navKeys", "SwipeUp", "SwipeDown", "SwipeLeft", "SwipeRight", "Tap", "icon", NULL
+                        "startApp", "deviceOrder", "navKeys", "SwipeUp", "SwipeDown", "SwipeLeft", "SwipeRight", "Tap", "icon", NULL
                     };
                     cJSON *acts = cJSON_GetObjectItemCaseSensitive(mj, "activities");
                     if (acts && cJSON_IsObject(acts)) {

@@ -78,6 +78,7 @@ int hw_device_command_send_action(const char *target, int match_mode, const char
     if (s_count < 64) snprintf(s_sent[s_count++], sizeof(s_sent[0]), "%s/%s %d", target, command, action);
     return 0;
 }
+void hw_plugin_last_req_id(char *out, size_t len) { if (len) out[0] = '\0'; }
 int hw_device_command_send_ref(const char *target, int match_mode,
                                const char *command_id, const char *command,
                                const char *transport, const char *plugin_id,

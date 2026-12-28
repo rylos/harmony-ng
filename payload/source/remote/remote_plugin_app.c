@@ -52,6 +52,7 @@
 #define APP_TMP_KEEP        (RPLUGIN_TMP_RESERVE / 2)
 #define APP_LIST_MAX        24
 #define TX_QUEUE            4
+#define APP_OPEN_WITH_MS    120000              /* how long an activity's app waits for it to run, and for the screen */
 
 typedef enum { APP_NONE = 0, APP_STARTING, APP_RUNNING, APP_STOPPING } app_phase_t;
 
@@ -67,6 +68,7 @@ static struct {
     bool paused;
     bool stop_asked;              /* by us: its end is no crash */
     bool page;                    /* opened as a main page (RF_PLUGIN_ENTRY_PAGE) */
+    char activity[sizeof(g_active_activity_id)]; /* opened with this activity (app_open_with()): ends with it */
     int leave;                    /* the page is over: -1 to the main page before it, 1 after it */
     bool failed;                  /* stopped by us for what it did (the storage it filled): a crash */
     uint64_t started_ms, last_msg_ms, paused_ms, stop_ms, space_ms;
@@ -577,6 +579,8 @@ static int launch_locked(const char *id, int entry, const char *args) {
     s_app.paused = false;
     s_app.stop_asked = false;
     s_app.page = entry == RF_PLUGIN_ENTRY_PAGE;
+    snprintf(s_app.activity, sizeof(s_app.activity), "%s",
+             entry == RF_PLUGIN_ENTRY_ACTIVITY && args && strcmp(id, activity_start_app()) == 0 ? args : "");
     s_app.leave = 0;
     s_app.failed = false;
     s_app.hello = false;
@@ -959,6 +963,45 @@ static void read_app_locked(void) {
 
 static void page_tick(int leave);
 
+/* The activity whose app is still to open */
+static struct {
+    char activity[sizeof(g_active_activity_id)];
+    uint64_t at; /* get_boot_ms(): of the request, then of the last look at its start */
+} s_with;
+
+void app_open_with(const char *act_id) {
+    pthread_mutex_lock(&s_lock);
+    snprintf(s_with.activity, sizeof(s_with.activity), "%s", act_id ? act_id : "");
+    s_with.at = get_boot_ms();
+    pthread_mutex_unlock(&s_lock);
+}
+
+static void open_with_tick(void) {
+    char act[sizeof(s_with.activity)] = "";
+    pthread_mutex_lock(&s_lock);
+    if (s_with.activity[0]) {
+        uint64_t now = get_boot_ms();
+        bool over = ms_since(now, s_with.at) > APP_OPEN_WITH_MS;
+        if (g_is_switching_activity) {
+            over = strcmp(s_with.activity, g_switching_target_id) != 0;
+            s_with.at = now;
+        } else if (!over && strcmp(s_with.activity, g_active_activity_id) == 0 && g_screen_on && !g_is_syncing_config &&
+                   !g_is_ota_updating && s_app.phase != APP_STOPPING) {
+            bool first_page = g_current_view == VIEW_DEVICES || g_current_view == VIEW_NUMPAD || g_current_view == VIEW_FAVORITES;
+            if (first_page && s_app.phase == APP_NONE && !g_menu_open && !ui_help_active() && !ui_sleep_active() && !ui_apps_active())
+                snprintf(act, sizeof(act), "%s", s_with.activity);
+            over = true;
+        }
+        if (over) s_with.activity[0] = '\0';
+    }
+    pthread_mutex_unlock(&s_lock);
+    char id[RF_PLUGIN_ID_MAX + 1];
+    snprintf(id, sizeof(id), "%s", act[0] ? activity_start_app() : "");
+    if (!id[0]) return;
+    int rc = remote_plugin_app_launch(id, RF_PLUGIN_ENTRY_ACTIVITY, act, true);
+    if (rc) printf("[-] Remote app %s: does not open with activity %s (error %d)\n", id, act, rc);
+}
+
 void remote_plugin_app_tick(void) {
     char ended_id[RF_PLUGIN_ID_MAX + 1] = "";
     uint8_t ended_state = RF_APP_STATE_STOPPED;
@@ -982,6 +1025,8 @@ void remote_plugin_app_tick(void) {
             send_ui_type(HNG_UI_RESUME);
         }
         if (s_app.paused && ms_since(now, s_app.paused_ms) > HNG_PAUSED_MAX_MS) stop_locked();
+        if (s_app.activity[0] && strcmp(s_app.activity, g_is_switching_activity ? g_switching_target_id : g_active_activity_id) != 0)
+            stop_locked();
         /* an app fills neither /data (the remote's settings and themes) nor /tmp (transfers):
          * RLIMIT_FSIZE bounds one file, not how many */
         if (s_app.phase != APP_STOPPING && (!s_app.space_ms || ms_since(now, s_app.space_ms) >= APP_SPACE_CHECK_MS)) {
@@ -1033,6 +1078,7 @@ void remote_plugin_app_tick(void) {
         g_screen_dirty = true;
     }
     page_tick(leave);
+    open_with_tick();
 }
 
 /* ---------------------------------------------------------------- the app page */

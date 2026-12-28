@@ -1120,6 +1120,11 @@ const es: Catalog = {
     start_page_commands: 'Comandos',
     start_page_numpad: 'Teclado numérico',
     start_page_favorites: 'Favoritos',
+    start_app: 'Aplicación',
+    start_app_hint:
+      'Se abre sobre esa página cuando la actividad se inicia en este mando, y se cierra con la actividad.',
+    start_app_none: 'Ninguna',
+    start_app_missing: '{app} (no está en este mando)',
     numpad_device: 'Las teclas numéricas van a',
     numpad_device_hint:
       'Una tecla asignada aquí tiene prioridad; las demás envían el comando del mismo nombre del dispositivo.',
@@ -3377,12 +3382,13 @@ const es: Catalog = {
     state: 'Puente',
     connected: 'Conectado',
     disconnected: 'No conectado',
+    not_set_up: 'Sin configurar',
     connected_since: 'Conectado desde {time}',
     left_at: 'Desconectado en {time}',
     instance: 'Instancia',
     none_linked: 'Ninguna vinculada',
     link_hint:
-      'No hay ninguna instancia de Home Assistant vinculada. Para vincular una, activa el inicio de sesión, crea un token de acceso con el rol Administrador en Usuarios y acceso y añade la integración Harmony-NG en Home Assistant.',
+      'No hay ninguna instancia de Home Assistant vinculada. Para vincular una, activa el inicio de sesión, crea un token de acceso con el rol Administrador en Usuarios y acceso y añade la integración Harmony-NG en Home Assistant. Después abre allí Configurar en la integración, elige «Export to Harmony-NG» y selecciona al menos una entidad: el puente se conecta con la primera exportación.',
     copy_id: 'Copiar ID de instancia',
     devices: 'Dispositivos',
     devices_count: {

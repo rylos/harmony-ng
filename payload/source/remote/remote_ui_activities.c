@@ -3,6 +3,7 @@
 #include "remote_fb.h"
 #include "remote_config.h"
 #include "remote_rf.h"
+#include "remote_plugin_app.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -92,6 +93,7 @@ void trigger_activity_switch(const char *id, const char *name) {
     printf("[*] Starting activity switch to '%s' (%s): %d combined steps (stop+start), %ums total delay\n",
            g_switching_target_name, g_switching_target_id, step_cnt, g_switching_total_ms);
 
+    app_open_with(g_switching_target_id);
     rf_send_activity_start(id ? id : "-1");
     record_activity_start(id);
     render_screen();
@@ -215,6 +217,7 @@ void request_activity_switch_with_confirm(int act_idx) {
     if (strcmp(g_active_activity_id, sel->id) == 0 && ui_open_running_activity()) {
         /* Already running: open its first page, as after a switch */
         open_activity_first_page(sel->id);
+        app_open_with(sel->id);
         render_screen();
         return;
     }

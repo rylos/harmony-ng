@@ -1142,6 +1142,11 @@ const de: Catalog = {
     start_page_commands: 'Befehle',
     start_page_numpad: 'Zahlenblock',
     start_page_favorites: 'Favoriten',
+    start_app: 'App',
+    start_app_hint:
+      'Öffnet sich über dieser Seite, wenn die Aktivität auf dieser Fernbedienung gestartet wird, und schließt sich mit der Aktivität.',
+    start_app_none: 'Keine',
+    start_app_missing: '{app} (nicht auf dieser Fernbedienung)',
     numpad_device: 'Zifferntasten gehen an',
     numpad_device_hint:
       'Eine hier belegte Taste hat Vorrang; die anderen senden den gleichnamigen Befehl des Geräts.',
@@ -3436,12 +3441,13 @@ const de: Catalog = {
     state: 'Bridge',
     connected: 'Verbunden',
     disconnected: 'Nicht verbunden',
+    not_set_up: 'Nicht eingerichtet',
     connected_since: 'Verbunden seit {time}',
     left_at: 'Getrennt am {time}',
     instance: 'Instanz',
     none_linked: 'Keine verknüpft',
     link_hint:
-      'Keine Home-Assistant-Instanz ist verknüpft. Schalte die Anmeldung ein, erstelle unter Benutzer und Zugriff ein Zugriffstoken mit der Rolle Administrator und füge die Integration Harmony-NG in Home Assistant hinzu.',
+      'Keine Home-Assistant-Instanz ist verknüpft. Schalte die Anmeldung ein, erstelle unter Benutzer und Zugriff ein Zugriffstoken mit der Rolle Administrator und füge die Integration Harmony-NG in Home Assistant hinzu. Öffne dort dann bei der Integration Konfigurieren, wähle „Export to Harmony-NG“ und mindestens eine Entität aus: Die Bridge verbindet sich mit dem ersten Export.',
     copy_id: 'Instanz-ID kopieren',
     devices: 'Geräte',
     devices_count: {
