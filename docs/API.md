@@ -3683,6 +3683,11 @@ line that is no TEXT, KEY or WAIT step"`; WebSocket `send_command` answers the s
   | finish group, `G:Microsoft 36 Bit:()(code)(finish):3` (a code with a third, finish group) | as the rows above, then the finish frame once. With no start group the press is the repeat frame max(N, 1) times, then the finish: at N = 0 a stock Hub sends the finish alone | frame + finish | frame + finish | 3 frames + finish |
   | learned code (`F<carrier>P...S...`) | once, whatever N (it holds every frame of the learned press, 5.2a) | 1 | 1 | 1 |
 
+  The same key pressed again quickly starts at least two fifths of a frame's length after the last
+  frame before it (at most 60 ms; 43 ms for a frame of 108 ms), so a receiver counts it as a new
+  press and not as the key kept down. The time since that frame counts: a press at a normal pace,
+  another key and a code's other toggle bit start at once.
+
   A held key sends at least these frames and then repeats until the release. At N = 0, for a
   learned code and for a code without a repeat sequence, it repeats only once the remote's first
   `hold` arrives, as a stock Hub does at `min_repeat` 0: a release, or no `hold` within 600 ms
