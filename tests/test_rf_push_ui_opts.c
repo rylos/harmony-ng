@@ -21,6 +21,7 @@
  *   activity 11: none of its three go). Device 16 (the last an older remote has) as the only
  *   warm-up device of activity 1: the older remote gets that Warmup step.
  * A fourth push: which activities are music (RF_ACT_FLAG_MUSIC), with and without a map.
+ * Then the pages the user named (RF_MSG_ACT_PAGE), only to a remote with RF_CAP9_ACT_PAGES.
  * Same harness as test_rf_push_button_icons.c: the real hub_rf sources, /dev/rfspi a socket pair,
  * a radio thread that ACKs every frame. */
 #undef main
@@ -421,6 +422,34 @@ int main(void) {
         run_push();
         CHECK(act_flags_of(1, "2") == RF_ACT_FLAG_MUSIC && act_flags_of(1, "3") == RF_ACT_FLAG_MUSIC && act_flags_of(1, "1") == -1,
               "a slot without a map still learns what is music");
+    }
+
+    /* pages of the user: in the activities' order; one without a page, or with a fifth, is on the first */
+    {
+        write_file("/data/harmony/config/activities.json",
+                   "{\"activities\": [{\"id\": \"1\", \"name\": \"A\"}, {\"id\": \"2\", \"name\": \"B\", \"page\": \"TV\"},"
+                   " {\"id\": \"3\", \"name\": \"C\", \"page\": \"Theater\"}, {\"id\": \"4\", \"name\": \"D\", \"page\": \"TV\"},"
+                   " {\"id\": \"5\", \"name\": \"E\", \"page\": \"Sofa evening room x\"}, {\"id\": \"6\", \"name\": \"F\", \"page\": \"Four\"},"
+                   " {\"id\": \"7\", \"name\": \"G\", \"page\": \"Five\"}, {\"id\": \"8\", \"name\": \"H\", \"page\": 3}]}");
+        g_remote_versions[0].caps9 |= RF_CAP9_ACT_PAGES;
+        g_config_version = 12;
+        run_push();
+        static const struct { const char *name; uint32_t activities; } want[] = {
+            { "TV", 0x01 | 0x02 | 0x08 | 0x40 | 0x80 }, { "Theater", 0x04 }, { "Sofa evening room x", 0x10 }, { "Four", 0x20 },
+        };
+        CHECK(count_type(1, RF_MSG_ACT_PAGE) == 4, "four pages go out");
+        for (int i = 0; i < 4; i++) {
+            const frame_t *pg = nth_type(1, RF_MSG_ACT_PAGE, i);
+            CHECK(pg && pg->p[0] == i && pg->p[1] == 4 && strncmp((const char *)&pg->p[6], want[i].name, 19) == 0 &&
+                  (pg->p[2] | (uint32_t)pg->p[3] << 8 | (uint32_t)pg->p[4] << 16 | (uint32_t)pg->p[5] << 24) == want[i].activities,
+                  "a page with its name and its activities");
+        }
+        CHECK(count_type(2, RF_MSG_ACT_PAGE) == 0, "a remote that does not know pages gets none");
+
+        write_file("/data/harmony/config/activities.json", "{\"activities\": [{\"id\": \"1\", \"name\": \"A\"}, {\"id\": \"2\", \"name\": \"B\", \"page\": \"\"}]}");
+        g_config_version = 13;
+        run_push();
+        CHECK(count_type(1, RF_MSG_ACT_PAGE) == 0, "no names, no pages");
     }
 
     if (s_fail) {

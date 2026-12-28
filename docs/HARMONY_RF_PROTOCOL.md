@@ -286,6 +286,7 @@ All application messages are encapsulated in the payload section of Report `0x12
 | `0x4A` | `RF_MSG_STEP_STATE` | Hub -> Remote | The step a running activity switch is at, and its result (no ACK); only to remotes that report `RF_CAP9_STEP_STATE` in `VERSION_REPORT` `payload[9]` |
 | `0x4B` | `RF_MSG_FIX_REQUEST` | Remote -> Hub | Help: the list of single fixes of the running activity, or one fix of it |
 | `0x4C` | `RF_MSG_FIX_STATUS` | Hub -> Remote | Help: the list's entries, or what came of a fix (ACK'd except `heard`); sent only in reply to `RF_MSG_FIX_REQUEST` |
+| `0x4D` | `RF_MSG_ACT_PAGE` | Hub -> Remote | A page of the activity list: its name and its activities (ACK'd); only to remotes that report `RF_CAP9_ACT_PAGES` in `VERSION_REPORT` `payload[9]` |
 
 The remote sets no ACK request flag on `RF_MSG_BATTERY_STATUS`, `RF_MSG_REMOTE_CONFIG_BACKUP`, `RF_MSG_VERSION_REPORT`, `RF_MSG_UNIT_ID` and `RF_MSG_OTA_REQUEST`; the Hub answers each of them with `RF_MSG_ACK` all the same (not the first two while an RF OTA runs).
 
@@ -383,6 +384,7 @@ The remote sets no ACK request flag on `RF_MSG_BATTERY_STATUS`, `RF_MSG_REMOTE_C
     (`RF_MSG_HA_TEXT` `4`), and the state fields `mode` and `fan_mode`. To a remote without the bit
     the Hub sends such a slider as not sendable (`0xF`), since it would set the target by the percent,
     and no `4`. The bit makes the Hub push again too.
+  - `0x40` (`RF_CAP9_ACT_PAGES`): takes `RF_MSG_ACT_PAGE`. The bit makes the Hub push again too.
 - `payload[10]`: the remote plugin (app) API the remote runs (`RF_REMOTE_PLUGIN_API`), `0` = none.
 - `payload[11]`: the theme package API (`RF_REMOTE_THEME_API`), `0` = none. Both are `0` on the
   stock kernel (read from `uname` at each report, like `RF_CAP_TIME64_KERNEL`): the Hub offers
@@ -470,6 +472,17 @@ music activity, in the config push after the button list; only to remotes that r
   `RF_MSG_BUTTON_PRESS`), in the order Up, Down, Left (previous page), Right (next page), Select,
   Back (`RF_NAV_ROLE_UP`..`RF_NAV_ROLE_BACK`); `0` for a role without a key. The frame is then 25
   bytes long. A remote whose software predates it ignores the bit and the bytes
+
+#### `RF_MSG_ACT_PAGE` (`0x4D`)
+Hub -> remote, in the config push after the activities, one frame per page the user named (`page` of the
+activities, docs/API.md 4.6); only to remotes that report `RF_CAP9_ACT_PAGES`, none when no activity
+has a page. The remote's **Activity Pages** setting then shows these instead of Watch and Music:
+- `payload[0]`: page, `0` first; `payload[1]`: pages, at most 4 (`RF_ACT_PAGES_MAX`)
+- `payload[2..5]`: its activities, little-endian, bit `n` for activity `n` of `RF_MSG_ACTIVITY_LIST_CHUNK`
+- `payload[6..24]`: its name, UTF-8, NUL-padded
+
+The pages are in the order in which the activities first name them. An activity without a page, or
+with a fifth name, is on the first page.
 
 #### `RF_MSG_CONFIRM_KEY` (`0x36`)
 Hub -> remote, in the config push after `RF_MSG_ACT_FLAGS`; only to remotes that report

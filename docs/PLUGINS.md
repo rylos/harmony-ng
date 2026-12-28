@@ -237,7 +237,7 @@ The `manifest.json` file defines the plugin identity and how it appears in the W
 | `on_demand` | `boolean` | *(Optional)* When `true`, the plugin is not started at boot or restarted by the watchdog; it is started on demand when a command or pairing request arrives and exits when done. Not together with `events`. See [On-Demand Lifecycle](#on-demand-lifecycle-on_demand-true). |
 | `files` | `array` | *(Dev installs)* Relative paths the dev install downloads next to `manifest.json`. |
 | `pairing` | `object` | *(Optional)* Pairing: `supported`, `type` (`pin_display`, the default, `confirm` or `listen`), `requires_host` (default true; false for `listen`), `timeout_s` (default 15, at most 60) and the dialog texts (`title`, `button_label`, `description`, `instructions`, `host_label`, `prompt`, `pin_length`). See [Pairing Protocol](#pairing-protocol). |
-| `device_definition` | `object` | *(Optional)* Schema for devices created using this plugin. `config_fields`, when present, is an array of objects, each with a string `key`. `default_commands` are added to newly created devices and shown in the legacy web UI's device editor picker; `optional_commands` are selectable in the legacy web UI's device editor picker without being added to new devices by default. Firmware older than this feature ignores `optional_commands`, so they do not appear there; also note `manifest.json` is capped at 32 KB (a larger one is refused with "manifest.json is larger than 32 KB"; a development install downloads at most 256 KB of it, and a larger download fails with "Failed to download manifest.json from URL"). Entries in either list may have `"range": [min, max]` (see `value` below) and an infrared alternative, `irKeyCode` and `irWhen` (see [Infrared alternative of a command](#infrared-alternative-of-a-command-irkeycode-irwhen)). |
+| `device_definition` | `object` | *(Optional)* Schema for devices created using this plugin. `config_fields`, when present, is an array of objects, each with a string `key`. `default_commands` are added to newly created devices and shown in the legacy web UI's device editor picker; `optional_commands` are selectable in the legacy web UI's device editor picker without being added to new devices by default. Firmware older than this feature ignores `optional_commands`, so they do not appear there; also note `manifest.json` is capped at 32 KB (a larger one is refused with "manifest.json is larger than 32 KB"; a development install downloads at most 256 KB of it, and a larger download fails with "Failed to download manifest.json from URL"). Entries in either list may have `"range": [min, max]` (see `value` below), describe a slider or a select (planned, see [Sliders and selects](#sliders-and-selects-kind)), and have an infrared alternative, `irKeyCode` and `irWhen` (see [Infrared alternative of a command](#infrared-alternative-of-a-command-irkeycode-irwhen)). |
 | `requires_libs` | `array` | *(Optional)* File names of the Hub's shared libraries the binary links, e.g. `["libbearssl.so.0"]` (see "Using TLS: the shared BearSSL" below). |
 | `needs` | `array` | *(Optional)* Parts of the Hub that are off until a plugin needs them. `"ipv6"`: IPv6 is not loaded on a Hub until a plugin that needs it starts. The start then writes `/data/harmony/ipv6`, so IPv6 loads at every boot, and loads it at once (addresses come with the next router advertisement). Its addresses are random and new at each boot (and when a USB network adapter is plugged in again), not built from the MAC: do not count on a fixed address. When no enabled plugin needs it any more (the last one is disabled, uninstalled, or updated to a version without the need), the marker goes and IPv6 is off from the next boot. A Hub Pro 2400 gets IPv6 only from the next boot after the first start (its Ethernet bridge loads the module disabled). Harmony-NG itself stays on IPv4, but once IPv6 is on any installed plugin that listens on `[::]` is reachable over it too, also one that does not need it (see [Security](#security)). A Hub that cannot load IPv6 (stock or older firmware, or programs newer than its kernel) refuses the plugin at install, as it does any other value. A Hub from before this field ignores it and starts the plugin without IPv6, so set `min_harmony_version` to the first release with `needs`. |
 | `apps` | `boolean` | *(Optional)* `true`: the plugin answers the questions of the remotes' apps. Not together with `on_demand`, not for theme, remote input and output plugins. See [Questions of Remote Apps](#optional-questions-of-remote-apps-the-app-command). A Hub that does not know the field ignores it. |
@@ -290,11 +290,25 @@ An **app theme** is a data-only plugin (`"platform": "any"`) whose archive conta
 
 - `base` is `"dark"` or `"light"`: the built-in theme the tokens go over. A token the theme leaves out keeps the base theme's value.
 - `tokens`: 1 to 96 CSS custom properties. A name is `--` and lower case letters, digits and hyphens; a value is at most 64 characters of letters, digits, spaces and `# % . , ( ) / -`, with no function but `rgb()`, `rgba()`, `hsl()` and `hsla()`, and a `#` only as a whole hex colour of 3, 4, 6 or 8 digits (`#12345` is refused at install). So a theme cannot load a file, reach another property or break out of its value. The app applies only the tokens it lets a theme set (`APP_THEME_TOKENS` in `app/ui/src/lib/design/app-theme.ts`: the colour tokens and `--radius-chip`, `--radius-key`, `--radius-card`, `--radius-sheet` of `tokens.css`) and ignores the others, so a theme made for a later app still works. It also leaves out a value the browser does not take for the token (`CSS.supports`: a colour, or a length for a radius), which then keeps the base theme's value: a wrong value would otherwise make every rule that uses the token invalid.
-- Readability is the author's part: the Hub and the app do not check contrast. Keep these pairs readable (at least 4.5:1 for text, 3:1 for the focus ring and borders; docs/UI_DESIGN.md 3.1 has the ratios of the built-in themes): `--text` and `--text-variant` on `--canvas` and `--card`, `--on-primary` on `--primary`, `--on-primary-container` on `--primary-container`, `--on-power-container` on `--power-container`, `--on-inverse` on `--inverse`, and `--primary` (the focus ring) against `--canvas`.
+- Readability is the author's part: the Hub does not check contrast, and the app checks it only when a theme is [imported from a file](#try-a-theme-without-the-hub). Keep these pairs readable (at least 4.5:1 for text, 3:1 for the focus ring and borders; docs/UI_DESIGN.md 3.1 has the ratios of the built-in themes): `--text` and `--text-variant` on `--canvas` and `--card`, `--on-primary` on `--primary`, `--on-primary-container` on `--primary-container`, `--on-power-container` on `--power-container`, `--on-inverse` on `--inverse`, and `--primary` (the focus ring) against `--canvas`.
 - No `entrypoint`, `files`, `dev_files`, `needs`, `events`, `on_demand`, `apps`, `requires_libs`, `device_definition`, `remote_definition` or `output_definition`. App themes install from an archive, not the dev-install URL path.
 - Nothing runs: an enabled theme reports `kind: "app-theme"` and `running: true` with no `pid` in `GET /api/plugins`. Stopping or disabling it takes it out of the app's list.
 - `GET /api/plugins/app-themes` lists the enabled, valid themes for every signed-in user, not only admins (`{"ok": true, "themes": [{"id", "name", "version", "base", "tokens"}]}`). The Hub checks each manifest again for this list, so one changed by hand after the install is left out.
 - The app offers them under **Settings → App → Theme**, after the built-in themes. The choice is kept on each device (`plugin:<id>`), as the built-in themes are. When the Hub does not list the chosen theme (uninstalled, disabled, or only for the moment of an update), the app shows System but keeps the choice: the theme comes back as soon as the Hub lists it again. The page shows it meanwhile as a theme that is not available; choosing System or another theme ends that.
+
+##### Try a theme without the Hub
+
+**Settings → App → Theme → Import a theme** takes a theme from a JSON file: the plugin's `manifest.json`, or only its `app_theme` with a `name`:
+
+```json
+{
+  "name": "Ocean",
+  "base": "dark",
+  "tokens": { "--canvas": "#06141f", "--card": "#0d2433", "--primary": "#3cc8f0", "--on-primary": "#002233" }
+}
+```
+
+The theme stays on that device, beside the others, until it is replaced by another file or removed. The rules above apply (at most 96 tokens, the same values, unknown tokens ignored), in a file of at most 64 KiB, but a value the app cannot use refuses the file and names the token. Before the theme is applied, the app checks the contrast of the colours it draws on each other, with the base theme's value for a token left out: below 4.5:1 for text or 3:1 for borders, it lists what is hard to read and asks.
 
 #### Config Field Types
 
@@ -391,7 +405,8 @@ When a user triggers an action (via WebUI, touchscreen remote, Companion remote,
 | `hub_name` | `string` | The Hub's name from its settings (`hub_name`, "Hub Name" in the web UI), or `Harmony-NG Hub` when none was set (also for the old stored default `Harmony Hub`, the stock Logitech name). A plugin that registers the Hub on its device under a name (a Samsung TV's list of allowed devices) uses this one, so the user sees the Hub as they named it. A rename reaches the next datagram, without a restart. Older firmware sends no `hub_name`: fall back to `Harmony-NG Hub`. |
 | `command` | `string` | Command name to execute (e.g. `Home`, `PowerOff`, `VolumeUp`). |
 | `action` | `string` | Action lifecycle verb: `"tap"`, `"press"`, `"repeat"`, or `"release"`. |
-| `value` | `number` | Numeric argument of the command, 0 when none was given. Set by `POST /api/ir-send` (`"value"`) and by an MQTT `command/<device>/<command>` payload that is a plain integer. A command with `"range": [min, max]` only receives values in that range: the Hub refuses others. |
+| `value` | `number` | Numeric argument of the command, 0 when none was given. Set by `POST /api/ir-send` (`"value"`) and by an MQTT `command/<device>/<command>` payload that is a plain integer. A command with `"range": [min, max]` only receives values in that range: the Hub refuses others. Planned: for a [slider](#sliders-and-selects-kind) a number in its own unit, which can have a fraction, also from an MQTT payload such as `21.5`. |
+| `option` | `string` | Planned: the chosen text of a [select](#sliders-and-selects-kind), also from an MQTT payload such as `Cool`. Left out for every other command. |
 | `ts` | `number` | When `hub_daemon` queued the datagram: `CLOCK_MONOTONIC` in milliseconds (same clock in the plugin). A plugin may drop a `repeat` that waited too long. |
 | `config` | `object` | Configuration dictionary defined by the user in Device Studio. A device without a `config` object sends its own fields here, except `commands` and `inputs`. |
 
@@ -616,6 +631,92 @@ A `default_commands` or `optional_commands` entry with `"transport": "macro"` is
 - On a device made from a template, a command name exists once: when the template has its own command (infrared, HTTP) with the name of one of yours, that one can take its place, and a step with that name sends it. `stopOnError` then waits for no reply.
 - A `delay` is 1 to 120000 ms.
 - Firmware older than this feature sends the entry to the plugin as a plain command: set `min_harmony_version`. Development builds made after v4.0.0 that have sequences but not this feature run the sequence without `stopOnError`.
+
+#### Sliders and selects (`kind`)
+
+**Status: format agreed, not implemented yet** ([#1246](https://github.com/Harmony-NG/harmony-ng/issues/1246)). It will come with the capability `plugin_controls` (`docs/API.md` 1.2). Until then the Hub ignores the new fields and refuses a `range` that is not two integers.
+
+A command of `default_commands` or `optional_commands` may describe a control instead of a plain button. The fields have the names and the meaning they have for a Home Assistant device (`docs/API.md` 12.2):
+
+```json
+"default_commands": [
+  { "name": "PowerOn", "keyCode": "PLUGIN:my-aircon:PowerOn" },
+  { "name": "PowerOff", "keyCode": "PLUGIN:my-aircon:PowerOff" },
+  { "name": "TempUp", "keyCode": "PLUGIN:my-aircon:TempUp" },
+  { "name": "TempDown", "keyCode": "PLUGIN:my-aircon:TempDown" },
+  { "name": "Temperature", "keyCode": "PLUGIN:my-aircon:Temperature",
+    "kind": "slider", "stateField": "level", "range": [16, 30], "step": 0.5, "unit": "°C" },
+  { "name": "Mode", "keyCode": "PLUGIN:my-aircon:Mode",
+    "kind": "select", "stateField": "mode", "options": ["Auto", "Heat", "Cool", "Dry"] },
+  { "name": "Vane", "keyCode": "PLUGIN:my-aircon:Vane",
+    "kind": "select", "options": ["Auto", "Up", "Middle", "Down"] }
+]
+```
+
+| Field | For | Values |
+| :--- | :--- | :--- |
+| `kind` | both | `slider` or `select`. A command without `kind` is a plain button and works as before. |
+| `stateField` | both | The field of the [state datagram](#optional-device-state-datagram-to-harmony_hub_socket) the control shows. `slider`: `level` (default), `volume` or `none`. `select`: `mode`, `fan_mode` or `none` (default). A control with `none` is drawn without a state, like `Vane` above. Each field other than `none` may appear only once in `default_commands` and `optional_commands` together, else the install is refused: give a second slider, such as a timer or the bass, `"stateField": "none"`. |
+| `range`, `step`, `unit` | `slider` | All three or none. `range` is two numbers from -999 to 9999, the lower one first; `step` is what one press of "+" adds, from a thousandth of the range to all of it; `unit` is 1 to 15 bytes of text. Fractions are allowed in `range` and `step`. A slider without them is a percentage: whole numbers from 0 to 100. A percentage, whatever its `stateField`, may have exactly `"range": [0, 100]` without `step` and `unit`. It means the same, and an older Hub then still checks the value. Any other `range`, and every `step` or `unit`, is refused on a slider with `volume`. |
+| `options` | `select` | **Required.** 1 to 16 distinct texts of 1 to 31 bytes. |
+
+Texts have no `<`, `>` or control characters. The Hub refuses the install of a manifest that breaks one of these rules. It also refuses a `kind` on a sequence (`macroSteps`) and together with `irKeyCode`, since an infrared code cannot carry the value.
+
+The manifest is the only source of these fields: the Hub looks them up by the command's `keyCode` and does not store them with the device. So a command the user renamed keeps its control, and an update of the plugin can change the options.
+
+- The `keyCode` of an entry with a `kind` may appear only once in `default_commands` and `optional_commands` together, else the install is refused. An entry without a `keyCode` counts as `PLUGIN:<id>:<name>`, the code the web app gives its command. Plain buttons may still share a `keyCode`.
+- The `range` of an entry with a `kind` is not copied to the device, unlike that of a plain command. One that an older version stored there is ignored.
+- A client does not have to read the manifest, which needs the admin role: the Hub adds the fields to the command in `GET /api/devices` and `GET /api/inventory` (`docs/API.md` 3.1).
+
+##### What the plugin receives
+A slider sends `value`, a select sends `option`:
+
+```json
+{ "command": "Temperature", "action": "tap", "value": 21.5, "...": "..." }
+{ "command": "Mode", "action": "tap", "value": 0, "option": "Cool", "...": "..." }
+```
+
+- `value` is in the slider's **own unit**, 21.5 for 21.5 °C, not 0 to 1. The Hub has moved it to the nearest step, counted from the start of the range. It can have a fraction, so read it as a decimal number. A percentage is always a whole number: 35.4 arrives as 35.
+- `option` is the text exactly as in `options`.
+- `action` is always `tap`: a command with a `kind` arrives once, without a `release`, also from a key that is held.
+- The Hub refuses a value outside the range, an option that is not in the list, and a send without a value. The plugin gets no datagram then.
+
+##### `range` with and without `kind`
+In both cases the Hub refuses a value outside the `range`. What differs:
+
+| Command | `range` | `value` |
+| :--- | :--- | :--- |
+| without `kind` | two integers | an integer |
+| `slider` with a unit | two numbers, with `step` and `unit` | a number in the slider's unit, on its steps |
+| `slider`, a percentage | none, or `[0, 100]` | a whole number from 0 to 100 |
+
+For a Home Assistant slider, `range` only says what 0 and 1 stand for, and 0 to 1 is sent (`docs/API.md` 12.2). A plugin gets the number itself.
+
+##### Showing the state
+The device needs `"stateSource": "plugin"`, and the plugin reports the fields the controls name:
+
+- **`level` is 0 to 1, not the value itself:** `level = (value - min) / (max - min)`. With the `range` `[16, 30]`, 22 °C is (22 - 16) / (30 - 16) = 0.4286. The Hub shows the nearest step, so four decimals are enough.
+- `volume` is 0 to 1 as well: 35 % is 0.35.
+- `mode` and `fan_mode` are one of the `options` of their select.
+- **A state expires.** After 90 s without a report every device of the plugin is `unknown` and its controls are drawn without a state (`docs/API.md` 13.4, rule 3). So report at least every 30 s, also when nothing changed.
+- After a restart of the Hub the state is `unknown` until the first report. A plugin that keeps its last values in `HARMONY_PLUGIN_DATA` reports them at its start.
+- An [on-demand](#on-demand-lifecycle-on_demand-true) plugin exits after each command and cannot keep a state shown. Its controls work, without a state.
+
+##### A device that never confirms
+An infrared device tells nobody what it did. Its plugin may still report what it last sent, when it marks the entry with `"assumed": true`:
+
+```json
+{ "device": "4", "available": true, "assumed": true, "power": "unknown", "level": 0.4286, "mode": "Cool", "fan_mode": "Auto" }
+```
+
+`power` stays `unknown`, because the activity engine is meant to rely on it: somebody may have used the device's own remote. The rules are in `docs/API.md` 13.4.
+
+##### Where the controls appear
+- **Touchscreen remote:** the device page draws them like those of a Home Assistant device. The device stays in the list of the plugin devices and does not depend on the Home Assistant bridge.
+- **Keys, screen buttons and activity steps** send a fixed value, chosen in the web app (`docs/API.md` 12.4, "Fixed values in bindings"). A held key sends it once. When an update of the plugin no longer allows a saved value, the binding keeps it, but a press sends nothing.
+- **Web app:** its fields for that value and its web remote take the number in the slider's unit or one of the options.
+- **A remote with older firmware** shows plain buttons. It has no value to send, so a slider or a select does nothing there. Keep plain commands for what matters most, such as `TempUp` and `TempDown` above.
+- **An older Hub** refuses a manifest whose `range` has fractions, and treats other controls as plain commands. Set `min_harmony_version` when the plugin needs its controls.
 
 ---
 

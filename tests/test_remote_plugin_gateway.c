@@ -33,6 +33,8 @@ static int s_sent_slot;
 static char s_out[GW_SLOTS + 1][512]; /* and to each remote */
 static pthread_mutex_t s_out_lock = PTHREAD_MUTEX_INITIALIZER;
 static cJSON *s_last_req;       /* the last request given to hub_cmd_execute */
+static char s_ds_want[64];      /* the last device passed to device_state_entries */
+static int s_ds_had_arg;
 static char s_published[256];
 static cJSON *s_bt_in;
 
@@ -78,6 +80,17 @@ cJSON *hub_cmd_execute(const cJSON *req, int role) {
         free(pad);
     }
     return r;
+}
+
+cJSON *device_state_entries(const char *device) {
+    s_ds_had_arg = device != NULL;
+    snprintf(s_ds_want, sizeof(s_ds_want), "%s", device ? device : "");
+    cJSON *arr = cJSON_CreateArray();
+    cJSON *e = cJSON_CreateObject();
+    cJSON_AddStringToObject(e, "device", device ? device : "5");
+    cJSON_AddStringToObject(e, "power", "on");
+    cJSON_AddItemToArray(arr, e);
+    return arr;
 }
 
 static cJSON *s_devices;
@@ -263,6 +276,21 @@ static void test_devices_and_bt(void) {
     CHECK(strstr(s_sent, "No PIN request is waiting"));
     cJSON_Delete(s_devices);
     s_devices = NULL;
+}
+
+static void test_devices_state(void) {
+    app(true, "devices.read");
+    CHECK(call("{\"id\":1,\"call\":\"devices.state\",\"args\":{\"deviceId\":\"5\"}}") == 200);
+    CHECK(s_ds_had_arg && strcmp(s_ds_want, "5") == 0);
+    CHECK(strstr(s_sent, "\"devices\":[{\"device\":\"5\",\"power\":\"on\"}]"));
+    CHECK(call("{\"id\":1,\"call\":\"devices.state\",\"args\":{\"deviceId\":7}}") == 200);
+    CHECK(s_ds_had_arg && strcmp(s_ds_want, "7") == 0);
+    CHECK(call("{\"id\":1,\"call\":\"devices.state\"}") == 200);
+    CHECK(!s_ds_had_arg);
+    CHECK(call("{\"id\":1,\"call\":\"devices.state\",\"args\":{\"deviceId\":\"\"}}") == 400);
+    CHECK(call("{\"id\":1,\"call\":\"devices.state\",\"args\":{\"deviceId\":[\"5\"]}}") == 400);
+    app(true, "devices");
+    CHECK(call("{\"id\":1,\"call\":\"devices.state\",\"args\":{\"deviceId\":\"5\"}}") == 403);
 }
 
 static void test_rf_own_slot(void) {
@@ -573,6 +601,7 @@ int main(void) {
     test_rf_busy();
     test_permissions();
     test_devices_and_bt();
+    test_devices_state();
     test_rf_own_slot();
     test_mqtt();
     test_rate_limit();

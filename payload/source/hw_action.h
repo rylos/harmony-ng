@@ -424,7 +424,9 @@ void hw_get_hub_name(char *out, size_t len);
  * (its topic template, "1" then "0" after mqttPulseMs); not 0 when it could not (no broker).
  * Registered by hub_mqtt_init(); the
  * command is also posted to /api/button-press so the bus gets the button event.
+ * Returns 0, HW_MQTT_NO_BROKER when no broker is set up, -1 when one is set up but not connected.
  */
+#define HW_MQTT_NO_BROKER (-2)
 typedef int (*hw_mqtt_button_handler_t)(const char *device_id, const char *dev_name, const char *command);
 void hw_set_mqtt_button_handler(hw_mqtt_button_handler_t handler);
 

@@ -102,11 +102,23 @@ typedef enum {
     VIEW_NUMPAD,         /* the running activity's number pad, right of its commands */
     VIEW_FAVORITES,      /* the running activity's 3x4 favorites grid */
     VIEW_GESTURES,       /* the running activity's gesture screen, pulled up from its commands */
-    VIEW_MUSIC,          /* the activity list's Music page: only a page of ui_top_nav_pages(), never
-                            g_current_view, which is VIEW_ACTIVITIES on both (ui_current_page()) */
+    VIEW_PAGE_2,         /* the activity list's further pages: only pages of ui_top_nav_pages(), never */
+    VIEW_PAGE_3,         /* g_current_view, which is VIEW_ACTIVITIES on all (ui_current_page()) */
+    VIEW_PAGE_4,
     VIEW_APP,            /* the app of a remote plugin as a main page (remote_plugin_app.c) */
     VIEW_COUNT
 } ui_view_t;
+
+_Static_assert(VIEW_PAGE_4 - VIEW_PAGE_2 + 2 == RF_ACT_PAGES_MAX, "a view for each page of the activity list");
+/* Which page of the activity list a view is, -1 none */
+static inline int home_page_index(int view) {
+    return view == VIEW_ACTIVITIES ? 0 : view >= VIEW_PAGE_2 && view <= VIEW_PAGE_4 ? view - VIEW_PAGE_2 + 1 : -1;
+}
+static inline ui_view_t home_page_view(int index) {
+    return index > 0 ? (ui_view_t)(VIEW_PAGE_2 + index - 1) : VIEW_ACTIVITIES;
+}
+#define TOP_NAV_MAX (RF_ACT_PAGES_MAX + 6) /* ui_top_nav_pages(): the pages of the activity list, an app, the
+                                              activity, its number pad and favourites, devices, settings */
 
 typedef enum {
     SETTINGS_VIEW_CATEGORIES = 0,
@@ -131,7 +143,7 @@ typedef struct {
     char name[48];
     char type_str[24];
     char icon_path[128];
-    bool music;           /* RF_ACT_FLAG_MUSIC */
+    uint8_t page;         /* its page of the list, 0.. without a gap: a page of the Hub, else 0 Watch, 1 Music */
 } activity_item_t;
 
 #define MAX_ACTIVITIES    RF_MAX_ACTIVITIES
@@ -279,6 +291,11 @@ extern int g_selected_device_cmd;
 extern int g_numpad_sel; /* the number pad key the rocker and OK act on */
 extern rf_activity_t g_rf_activities[MAX_RF_ACTIVITIES];
 extern int g_rf_activity_count;
+/* The Hub's pages of the activity list (RF_MSG_ACT_PAGE), none: Watch and Music */
+typedef struct { char name[RF_ACT_PAGE_NAME_SIZE]; uint32_t activities; } rf_act_page_t;
+extern rf_act_page_t g_rf_act_pages[RF_ACT_PAGES_MAX];
+extern int g_rf_act_page_count;
+extern const char *g_home_page_names[RF_ACT_PAGES_MAX]; /* of activity_item_t.page, with pages of the Hub */
 extern rf_device_t g_rf_devices[MAX_RF_DEVICES];
 extern int g_rf_device_count;
 extern rf_dev_cmd_t g_rf_dev_cmds[MAX_RF_DEV_CMDS];
@@ -400,7 +417,7 @@ extern int g_brightness_val;
 extern bool g_confirm_activity;
 extern int g_home_layout;            /* HOME_LAYOUT_*: the theme's, or the user's choice */
 extern char g_app_page[17];         /* the id of the app that is a main page, "" none */
-extern bool g_activity_pages;        /* a Watch and a Music page instead of one activity list */
+extern bool g_activity_pages;        /* pages instead of one activity list: the Hub's, else Watch and Music */
 extern int g_activity_order;         /* ACTIVITY_ORDER_*: the web UI's order, or most used first */
 extern int g_font_size;              /* RF_FONT_NORMAL / _LARGE / _XLARGE */
 enum { ROW_SIZE_NORMAL, ROW_SIZE_LARGE, ROW_SIZE_XLARGE, ROW_SIZE_COUNT };

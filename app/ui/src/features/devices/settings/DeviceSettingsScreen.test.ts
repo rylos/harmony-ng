@@ -1104,6 +1104,9 @@ describe('DeviceSettingsScreen, Bluetooth', () => {
       await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
       expect(names(section)).toEqual(['Streamer']);
       expect(save()).toBeDisabled();
+      await userEvent.click(within(section).getByRole('button', { name: 'Link a device' }));
+      expect(await screen.findByRole('checkbox', { name: 'Streamer' })).toBeChecked();
+      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
 
       await userEvent.click(within(section).getByRole('button', { name: 'Remove Streamer' }));
       expect(names(section)).toEqual([]);
@@ -1130,7 +1133,71 @@ describe('DeviceSettingsScreen, Bluetooth', () => {
       expect(save()).toBeDisabled();
     });
 
-    it('stops at 16 links, on this device and on the other one', async () => {
+    it('keeps a link made elsewhere while the sheet is open', async () => {
+      const { http, hub: fakeHub, devices } = setup('2001', undefined, undefined, [], hub);
+      const section = await links();
+      await userEvent.click(within(section).getByRole('button', { name: 'Link a device' }));
+      const sheet = await screen.findByRole('dialog');
+      await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Streamer' }));
+
+      devices[0] = { ...devices[0], linkedDevices: ['2002'] };
+      fakeHub.changeDevices();
+      await waitFor(() =>
+        expect(within(sheet).getByRole('checkbox', { name: other('2002').name })).toBeChecked(),
+      );
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+      expect(names(section)).toEqual([other('2002').name, 'Streamer']);
+      await userEvent.click(save());
+      await waitFor(() =>
+        expect(saved(http)).toEqual([{ deviceId: '2001', linkedDevices: ['2002', '2006'] }]),
+      );
+    });
+
+    it('has nothing to save when the device ticked is deleted elsewhere', async () => {
+      const { hub: fakeHub, inventoryHttp, devices } = setup('2001', undefined, undefined, [], hub);
+      const section = await links();
+      await userEvent.click(within(section).getByRole('button', { name: 'Link a device' }));
+      const sheet = await screen.findByRole('dialog');
+      await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Streamer' }));
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+
+      // A read that fails says nothing about the devices: the link stays.
+      inventoryHttp.get.mockRejectedValueOnce(new Error('timeout'));
+      fakeHub.changeDevices();
+      await screen.findByText('This list may be out of date: the Hub could not be read again.');
+      expect(names(section)).toEqual(['Streamer']);
+      expect(save()).toBeEnabled();
+
+      devices.splice(
+        devices.findIndex((device) => device.id === '2006'),
+        1,
+      );
+      fakeHub.changeDevices();
+      await waitFor(() => expect(names(section)).toEqual([]));
+      expect(save()).toBeDisabled();
+    });
+
+    it('lets a linked device that has 16 links be unticked and ticked again', async () => {
+      const theirs = ['2001', ...Array.from({ length: 15 }, (_, i) => String(3001 + i))];
+      const soundbar: Device = {
+        id: '2007',
+        name: 'Soundbar',
+        type: 'IR',
+        commands: [],
+        linkedDevices: theirs,
+      };
+      const linkIt = (device: Device) => ({ ...device, linkedDevices: ['2007'] });
+      setup('2001', undefined, linkIt, [soundbar], hub);
+      await userEvent.click(within(await links()).getByRole('button', { name: 'Link a device' }));
+      const box = await screen.findByRole('checkbox', { name: 'Soundbar' });
+      expect(box).not.toHaveAccessibleDescription();
+      await userEvent.click(box);
+      expect(box).toBeEnabled();
+      await userEvent.click(box);
+      expect(box).toBeChecked();
+    });
+
+    it('stops at 16 links, on this device and on the other one, and says why', async () => {
       const many: Device[] = Array.from({ length: 17 }, (_, i) => ({
         id: String(3001 + i),
         name: `Extra ${i + 1}`,
@@ -1149,13 +1216,19 @@ describe('DeviceSettingsScreen, Bluetooth', () => {
       await userEvent.click(within(await links()).getByRole('button', { name: 'Link a device' }));
       const sheet = await screen.findByRole('dialog');
       const box = (name: string) => within(sheet).getByRole('checkbox', { name });
+      const status = within(sheet).getByRole('status');
       expect(box('Extra 17')).toBeDisabled();
+      expect(box('Extra 17')).toHaveAccessibleDescription('Already has 16 links.');
       expect(box('Streamer')).toBeEnabled();
+      expect(status).toHaveTextContent(/^$/);
       await userEvent.click(box('Extra 16'));
       expect(box('Streamer')).toBeDisabled();
+      expect(box('Streamer')).not.toHaveAccessibleDescription();
+      expect(status).toHaveTextContent(/^TV has 16 links/);
       expect(box('Extra 16')).toBeEnabled();
       await userEvent.click(box('Extra 1'));
       expect(box('Streamer')).toBeEnabled();
+      expect(status).toHaveTextContent(/^$/);
     });
   });
 });

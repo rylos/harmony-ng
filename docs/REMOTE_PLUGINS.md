@@ -329,7 +329,7 @@ updates.
 | `activity.start` | `activity` | `activity` | `state` |
 | `activity.stop` | `activity` | | |
 | `devices.list` | `devices.read` | `device` (optional) | `devices`: `id`, `name`; with `device`, that one with `commands` |
-| `devices.state` | `devices.read` | `deviceId` | as `device_state` |
+| `devices.state` | `devices.read` | `deviceId` (optional) | `devices`: the entries of `GET /api/device-state` (docs/API.md 13.5), empty for a device without a state source; without `deviceId` every device, code 413 from about 10 devices on |
 | `devices.command` | `devices` | `deviceId`, `command`, `cmdAction`, `repeat`, `hold`, `value`, `by` | as `send_command`, on the device's own transport |
 | `ir.raw` | `ir.raw` | `timings`, `frequency`, `port`, `repeats` | `count`, `duration_ms` |
 | `bt.status` | `bt` | | `pairing`, `profile`, `pin`, `hosts`, `connected`, `powered` |

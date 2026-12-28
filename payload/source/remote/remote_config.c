@@ -585,7 +585,7 @@ void load_activities(void) {
                 const char *img_key = (j_icon && j_icon->valuestring) ? j_icon->valuestring : (j_type ? j_type->valuestring : "");
                 resolve_activity_icon_for_id(id, 0, img_key, name, g_activities[g_activity_count].icon_path,
                                              sizeof(g_activities[0].icon_path));
-                g_activities[g_activity_count].music = false;
+                g_activities[g_activity_count].page = 0;
                 g_activity_count++;
             }
         }
@@ -658,6 +658,14 @@ void save_rf_config(void) {
             break;
         }
         cJSON_AddItemToArray(acts, a);
+    }
+
+    cJSON *jpages = g_rf_act_page_count ? cJSON_AddArrayToObject(root, "pages") : NULL;
+    for (int i = 0; i < g_rf_act_page_count; i++) {
+        cJSON *jp = cJSON_CreateObject();
+        cJSON_AddStringToObject(jp, "name", g_rf_act_pages[i].name);
+        cJSON_AddNumberToObject(jp, "activities", g_rf_act_pages[i].activities);
+        cJSON_AddItemToArray(jpages, jp);
     }
 
     cJSON *devs = cJSON_AddArrayToObject(root, "devices");
@@ -865,6 +873,16 @@ void load_rf_config(void) {
         }
     }
 
+    g_rf_act_page_count = 0;
+    cJSON *jp = NULL;
+    cJSON_ArrayForEach(jp, cJSON_GetObjectItem(root, "pages")) {
+        cJSON *jn = cJSON_GetObjectItem(jp, "name"), *ja = cJSON_GetObjectItem(jp, "activities");
+        if (g_rf_act_page_count >= RF_ACT_PAGES_MAX || !cJSON_IsString(jn) || !cJSON_IsNumber(ja)) continue;
+        rf_act_page_t *pg = &g_rf_act_pages[g_rf_act_page_count++];
+        copy_str(pg->name, sizeof(pg->name), jn->valuestring);
+        pg->activities = ja->valuedouble > 0 && ja->valuedouble <= UINT32_MAX ? (uint32_t)ja->valuedouble : 0;
+    }
+
     cJSON *devs = cJSON_GetObjectItem(root, "devices");
     g_rf_device_count = 0;
     g_rf_dev_cmd_count = 0;
@@ -1043,6 +1061,28 @@ static int activity_index_of(const char *id) {
     return -1;
 }
 
+/* The page of activity i of the push: the Hub's, else 1 for music */
+static int rf_activity_page(int i) {
+    if (!g_rf_act_page_count) return (g_rf_activities[i].ui_flags & RF_ACT_FLAG_MUSIC) != 0;
+    for (int p = 1; p < g_rf_act_page_count; p++)
+        if (g_rf_act_pages[p].activities & (1u << i)) return p;
+    return 0;
+}
+
+/* Leaves out the pages without an activity, and names the others */
+static void number_pages(void) {
+    int n = 0;
+    for (int p = 0; p < RF_ACT_PAGES_MAX; p++) {
+        bool used = false;
+        for (int i = 0; i < g_activity_count; i++) {
+            if (g_activities[i].page != p) continue;
+            g_activities[i].page = (uint8_t)n;
+            used = true;
+        }
+        if (used) g_home_page_names[n++] = g_rf_act_pages[p].name;
+    }
+}
+
 void build_activity_list(void) {
     /* The home selection and a pending confirmation are indexes into this list: keep them on the
        same activity, since the new list can be shorter or in another order */
@@ -1061,9 +1101,10 @@ void build_activity_list(void) {
                                      g_rf_activities[i].icon, g_rf_activities[i].name,
                                      g_activities[g_activity_count].icon_path,
                                      sizeof(g_activities[0].icon_path));
-        g_activities[g_activity_count].music = (g_rf_activities[i].ui_flags & RF_ACT_FLAG_MUSIC) != 0;
+        g_activities[g_activity_count].page = (uint8_t)rf_activity_page(i);
         g_activity_count++;
     }
+    number_pages();
     sort_activity_list();
 
     int sel = activity_index_of(sel_id);
@@ -1105,11 +1146,11 @@ void load_activity_usage(void) {
     fclose(f);
 }
 
-/* Whether a belongs before b, which the Hub sent first. With Activity Pages on, music comes last,
+/* Whether a belongs before b, which the Hub sent first. With Activity Pages on, the pages follow each other,
  * so each page is one run of the list; in it (or in the one list) the most used come first when
  * that order is chosen. */
 static bool activity_before(const activity_item_t *a, const activity_item_t *b) {
-    if (g_activity_pages && a->music != b->music) return b->music;
+    if (g_activity_pages && a->page != b->page) return a->page < b->page;
     return g_activity_order == ACTIVITY_ORDER_MOST_USED && activity_uses(a->id) > activity_uses(b->id);
 }
 

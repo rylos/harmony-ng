@@ -338,6 +338,8 @@ int main(void) {
     g_remote_versions[0].config_version = (uint8_t)g_config_version;
     version_report(RF_CAP9_DEVICE_ICONS | RF_CAP9_HA_LIGHT_COLOR | RF_CAP9_HA_OWN_ORDER | RF_CAP9_HA_CLIMATE);
     CHECK(g_config_version == raised + 3, "and that one not again");
+    version_report(RF_CAP9_DEVICE_ICONS | RF_CAP9_HA_LIGHT_COLOR | RF_CAP9_HA_OWN_ORDER | RF_CAP9_HA_CLIMATE | RF_CAP9_ACT_PAGES);
+    CHECK(g_config_version == raised + 4, "RF_CAP9_ACT_PAGES from an updated remote raises the config version");
 
     /* payload[10] and [11], the plugin and theme APIs, survive a hub_rf restart (#1274): each one
        alone rewrites the version file, also when an update takes it away, and no push is due */
@@ -352,7 +354,7 @@ int main(void) {
         snprintf(msg, sizeof(msg), "a restart keeps plugin_api %u, theme_api %u", apis[i][0], apis[i][1]);
         CHECK(g_remote_versions[0].plugin_api == apis[i][0] && g_remote_versions[0].theme_api == apis[i][1], msg);
     }
-    CHECK(g_config_version == raised + 3, "the plugin and theme APIs raise no config version");
+    CHECK(g_config_version == raised + 4, "the plugin and theme APIs raise no config version");
     remote_version_t kept = g_remote_versions[0];
     rf_slot_forget(1);
     CHECK(!g_remote_versions[0].plugin_api && !g_remote_versions[0].theme_api, "a forgotten slot has neither API");

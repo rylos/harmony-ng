@@ -2284,6 +2284,8 @@ const fr: Catalog = {
     remove: 'Retirer',
     pick_title: 'Lier à {name}',
     none: 'Il n’y a pas d’autre appareil.',
+    full: '{name} a {max} liens, le maximum pour un appareil. Décochez-en un pour lier un autre appareil.',
+    other_full: 'A déjà {max} liens.',
   },
   device_settings: {
     details: 'Détails',
@@ -2550,6 +2552,17 @@ const fr: Catalog = {
     name_required: 'Donnez un nom à l’activité.',
     order: 'Ordre d’affichage',
     order_hint: 'Les plus petits nombres passent en premier, sur les télécommandes aussi.',
+    page: 'Page sur la télécommande',
+    page_hint_first:
+      'Par exemple Films : donne des pages à vous à la liste des activités d’une télécommande à écran tactile. Activez « Pages séparées » sur la télécommande.',
+    page_hint_none: 'Sans page, elle est sur la première, {page}.',
+    page_hint:
+      'Jusqu’à {max} pages, sur les télécommandes à écran tactile où « Pages séparées » est activé.',
+    page_hint_full: 'Il y a déjà {max} pages : elle serait donc sur la première, {page}.',
+    page_hint_pushes_out:
+      'Il n’y a de place que pour {max} pages : {page} ne serait pas affichée et ses activités seraient sur la première, {first}.',
+    page_too_long: 'Ce nom est trop long pour la télécommande.',
+    pages_used: 'Pages utilisées',
     more_icons: 'Plus d’icônes',
     icon: 'Icône',
     power_order: 'Ordre d’allumage',
@@ -2764,6 +2777,7 @@ const fr: Catalog = {
     },
     inputs: 'Entrées',
     problem_name_missing: 'L’activité n’a pas de nom.',
+    problem_page_too_long: 'Le nom de la page est trop long.',
     problem_device_missing:
       'L’appareil {device} n’existe plus sur le Hub : retirez-le des appareils.',
     problem_step_device_missing:
@@ -3923,6 +3937,30 @@ const fr: Catalog = {
     theme_plugin_hint: 'Un plugin de thème de ce Hub.',
     theme_plugin_missing:
       'Ce Hub ne propose pas ce thème pour le moment. Il revient dès que le Hub l’a de nouveau.',
+    theme_import: 'Importer un thème',
+    theme_import_replace: 'Remplacer le thème importé',
+    theme_import_remove: 'Supprimer le thème importé',
+    theme_imported_hint: 'Importé depuis un fichier, sur cet appareil seulement.',
+    theme_file_too_large: 'Ce fichier est trop gros pour un thème.',
+    theme_file_not_json: 'Ce fichier n’est pas un thème : ce n’est pas du JSON valide.',
+    theme_file_not_theme:
+      'Ce fichier n’est pas un thème pour cette app. Il lui faut « name », « base » (« dark » ou « light ») et « tokens ».',
+    theme_file_no_colour: 'Ce thème n’a aucune couleur que cette app peut utiliser.',
+    theme_file_bad_value:
+      'Ce thème n’a pas été importé : l’app ne peut pas utiliser sa valeur pour {token}.',
+    theme_contrast_title: 'Ce thème risque d’être difficile à lire',
+    theme_contrast_message: 'Certaines parties ont trop peu de contraste avec leur fond.',
+    theme_contrast_ratio: '{part} : {ratio}:1, il faut au moins {target}:1',
+    theme_contrast_use: 'L’utiliser quand même',
+    theme_part_text: 'Texte',
+    theme_part_secondary: 'Texte secondaire',
+    theme_part_links: 'Liens, titres de section et focus du clavier',
+    theme_part_status: 'Couleurs d’état et d’erreur',
+    theme_part_buttons: 'Boutons et éléments sélectionnés',
+    theme_part_power: 'Boutons d’arrêt et de suppression',
+    theme_part_messages: 'Messages courts en bas',
+    theme_part_borders: 'Bordures des champs et des boutons',
+    theme_part_equipment: 'Panneau de commande des appareils',
     about: 'À propos',
     version: 'Version',
     licences: 'Licences',

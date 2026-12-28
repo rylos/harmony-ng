@@ -931,7 +931,7 @@ static void nav_step(int code) {
                     } else if (app_page_open()) {
                     } else if (has_configured_activities()) {
                         g_current_view = VIEW_ACTIVITIES;
-                        if (home_has_pages()) home_open_page(VIEW_MUSIC);
+                        if (home_has_pages()) home_open_page(home_last_page());
                     } else {
                         g_current_view = VIEW_SETTINGS;
                         g_settings_subview = SETTINGS_VIEW_CATEGORIES;
@@ -958,10 +958,10 @@ static void nav_step(int code) {
             } else if (g_current_view == VIEW_DEVICES) {
                 if (!app_page_open()) {
                     g_current_view = VIEW_ACTIVITIES;
-                    if (home_has_pages()) home_open_page(VIEW_MUSIC);
+                    if (home_has_pages()) home_open_page(home_last_page());
                 }
-            } else if (ui_current_page() == VIEW_MUSIC) {
-                home_open_page(VIEW_ACTIVITIES);
+            } else if (home_page_index(ui_current_page()) > 0) {
+                home_open_page(home_page_view(home_page_index(ui_current_page()) - 1));
             } else if (g_current_view == VIEW_ACTIVITIES) {
                 g_current_view = VIEW_SETTINGS;
                 g_settings_subview = SETTINGS_VIEW_CATEGORIES;

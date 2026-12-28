@@ -35,6 +35,7 @@
 #include "bt_route.h"
 #include "cJSON.h"
 #include "config_store.h"
+#include "device_state.h"
 #include "harmony_version.h"
 #include "http_api_remote_plugins.h"
 #include "http_api_remotes.h"
@@ -370,8 +371,29 @@ static int svc_devices_command(gw_ctx_t *c, const cJSON *a, cJSON **r, char *e, 
 
 static int svc_devices_state(gw_ctx_t *c, const cJSON *a, cJSON **r, char *e, size_t es) {
     (void)c;
-    static const char *const f[] = { "deviceId", NULL };
-    return run_action("device_state", a, f, NULL, r, e, es);
+    const cJSON *jid = cJSON_GetObjectItemCaseSensitive(a, "deviceId");
+    char idbuf[64] = "";
+    const char *want = NULL;
+    if (cJSON_IsString(jid) && jid->valuestring && jid->valuestring[0]) {
+        want = jid->valuestring;
+    } else if (cJSON_IsNumber(jid)) {
+        snprintf(idbuf, sizeof(idbuf), "%ld", (long)jid->valuedouble);
+        want = idbuf;
+    } else if (jid) {
+        snprintf(e, es, "args.deviceId: a device id");
+        return 400;
+    }
+    cJSON *arr = device_state_entries(want);
+    *r = cJSON_CreateObject();
+    if (!*r || !arr) {
+        cJSON_Delete(*r);
+        *r = NULL;
+        cJSON_Delete(arr);
+        snprintf(e, es, "Out of memory");
+        return 500;
+    }
+    cJSON_AddItemToObject(*r, "devices", arr);
+    return 200;
 }
 
 static int svc_ir_raw(gw_ctx_t *c, const cJSON *a, cJSON **r, char *e, size_t es) {

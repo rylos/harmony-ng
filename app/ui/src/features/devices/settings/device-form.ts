@@ -388,8 +388,15 @@ export function orderedTransports(stored: readonly string[], ticked: readonly st
   ];
 }
 
-/** What a save sends: the settings that differ from what the Hub stored, as it stores them. */
-export function formChanges(device: Device, form: DeviceForm): DeviceChanges {
+/**
+ * What a save sends: the settings that differ from what the Hub stored, as it stores them.
+ * `devices` is the Hub's list, null while it is not known.
+ */
+export function formChanges(
+  device: Device,
+  form: DeviceForm,
+  devices: readonly Device[] | null = null,
+): DeviceChanges {
   const kinds = deviceKinds(device);
   const stored = deviceForm(device);
   const changes: DeviceChanges = {};
@@ -414,7 +421,11 @@ export function formChanges(device: Device, form: DeviceForm): DeviceChanges {
     if (changed(field)) Object.assign(changes, { [field]: form[field] });
   }
   // The whole list; the Hub changes the other devices with it (docs/API.md 3.12).
-  if (changed('linkedDevices')) changes.linkedDevices = [...form.linkedDevices];
+  // The Hub refuses the id of a device deleted meanwhile, and has removed its links itself.
+  const existing = (ids: string[]) =>
+    devices ? ids.filter((id) => devices.some((each) => each.id === id)) : ids;
+  const links = existing(form.linkedDevices);
+  if (json(links) !== json(existing(stored.linkedDevices))) changes.linkedDevices = [...links];
   if (!kinds.ha && changed('holdInterKeyDelay')) changes.holdInterKeyDelay = form.holdInterKeyDelay;
   if (kinds.ir) {
     if (changed('controlPort')) changes.controlPort = form.controlPort;

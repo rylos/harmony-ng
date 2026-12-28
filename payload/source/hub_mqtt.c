@@ -1431,7 +1431,8 @@ int mqtt_dispatch_button_pulse_topic(const char *dev_id, const char *dev_name_in
 
     if (out_topic && out_topic_len > 0) snprintf(out_topic, out_topic_len, "%s", topic);
     if (out_pulse_ms) *out_pulse_ms = pulse_ms;
-    if (!g_mqtt_enabled || (!mqtt_is_connected() && mqtt_publishing_live())) return -1;
+    if (!g_mqtt_enabled) return HW_MQTT_NO_BROKER;
+    if (!mqtt_is_connected() && mqtt_publishing_live()) return -1;
     mqtt_publish_ex(topic, "1", 1, 0, 0);
     queue_pulse_off(topic, pulse_ms);
     return 0;

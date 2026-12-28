@@ -403,7 +403,9 @@ void stock_label(int x,int y,int w,int h,const char *label,uint16_t color) {
 }
 
 static const char *home_title(ui_view_t page) {
-    return tr(!home_has_pages() ? STR_ACTIVITIES : page == VIEW_MUSIC ? STR_PAGE_MUSIC : STR_PAGE_WATCH);
+    int p = home_page_index(page);
+    if (home_has_pages() && g_rf_act_page_count) return g_home_page_names[p];
+    return tr(!home_has_pages() ? STR_ACTIVITIES : p ? STR_PAGE_MUSIC : STR_PAGE_WATCH);
 }
 
 static void render_footer_title(const header_layout_t *l) {
@@ -779,7 +781,7 @@ int ui_list_page_size(void) {
 }
 
 int ui_top_nav_pages(ui_view_t *out, int max, int *cur_idx) {
-    ui_view_t list[8];
+    ui_view_t list[TOP_NAV_MAX];
     int n = 0;
     if (!is_remote_paired()) {
         list[n++] = VIEW_NOT_PAIRED;
@@ -788,7 +790,7 @@ int ui_top_nav_pages(ui_view_t *out, int max, int *cur_idx) {
         bool has_acts = has_configured_activities();
         bool running = remote_activity_running();
         if (has_acts) list[n++] = VIEW_ACTIVITIES;
-        if (home_has_pages()) list[n++] = VIEW_MUSIC;
+        for (int p = 1; has_acts && p < home_page_count(); p++) list[n++] = home_page_view(p);
         if (app_page_id()) list[n++] = VIEW_APP;
         if (running) {
             list[n++] = VIEW_DEVICES;
@@ -834,7 +836,7 @@ static int header_margin(const header_layout_t *l, bool lower) {
 
 /* Preserve the 18px stroke even alongside the longest translated warning.
  * Only the space between dots tightens. */
-enum { MAX_BAR_PAGES = 8, MAX_TRACK_W = PAGE_MARK_W + (MAX_BAR_PAGES - 1) * 8 };
+enum { MAX_BAR_PAGES = TOP_NAV_MAX, MAX_TRACK_W = PAGE_MARK_W + (MAX_BAR_PAGES - 1) * 8 };
 static int track_pitch(const header_layout_t *l, int pages) {
     if (pages < 2 || pages > MAX_BAR_PAGES) return 0;
     int space = FB_WIDTH - 2 * (header_margin(l, true) + 3) - PAGE_MARK_W;
@@ -859,7 +861,7 @@ static const char *page_title(ui_view_t page) {
     if (ui_help_active() || ui_sleep_active()) return NULL;
     switch (page) {
         case VIEW_ACTIVITIES:
-        case VIEW_MUSIC:          return home_title(page);
+        case VIEW_PAGE_2: case VIEW_PAGE_3: case VIEW_PAGE_4: return home_title(page);
         case VIEW_APP:            return app_page_name();
         case VIEW_DEVICE_BROWSER: return tr(STR_DEVICES);
         case VIEW_SETTINGS:       return tr(STR_SETTINGS);
@@ -978,8 +980,8 @@ static void draw_page_title(const header_layout_t *l, ui_view_t page) {
     int cur = 0;
     int pages = activity_pages(&cur);
     if (page != ui_current_page() && page != VIEW_GESTURES) {
-        ui_view_t views[8];
-        pages = ui_top_nav_pages(views, 8, NULL);
+        ui_view_t views[TOP_NAV_MAX];
+        pages = ui_top_nav_pages(views, TOP_NAV_MAX, NULL);
         for (int i = 0; i < pages; i++) if (views[i] == page) cur = i;
     }
     s_heading = (ui_heading_t){0};
@@ -1296,7 +1298,7 @@ void render_adjacent_page(ui_view_t page) {
     draw_header(page, false);
     switch (page) {
         case VIEW_ACTIVITIES:
-        case VIEW_MUSIC:          render_activities_page(page); break;
+        case VIEW_PAGE_2: case VIEW_PAGE_3: case VIEW_PAGE_4: render_activities_page(page); break;
         case VIEW_APP:            break; /* its app is not running yet */
         case VIEW_DEVICES:        render_devices_screen(); break;
         case VIEW_GESTURES:       render_gestures_screen(); break;
@@ -1439,7 +1441,7 @@ void render_frame(void) {
 
 /* What the frame shows, for the frame timing log */
 static const char *screen_name(void) {
-    static const char *views[VIEW_COUNT] = { "activities", "activity", "settings", "pairing", "not-paired", "devices", "numpad", "favorites", "gestures", "activities", "app-page" };
+    static const char *views[VIEW_COUNT] = { "activities", "activity", "settings", "pairing", "not-paired", "devices", "numpad", "favorites", "gestures", "activities", "activities", "activities", "app-page" };
     static char name[32];
     if (g_is_ota_updating) return "ota";
     if (g_is_syncing_config) return "sync";

@@ -253,15 +253,17 @@ const char *activity_confirm_prompt(void) {
     return buf;
 }
 
+int home_page_count(void) {
+    /* sort_activity_list() puts the pages in order */
+    return g_activity_pages && !home_layout_is_carousel() && g_activity_count > 0 ? g_activities[g_activity_count - 1].page + 1 : 1;
+}
+
 bool home_has_pages(void) {
-    /* sort_activity_list() puts the music last */
-    return g_activity_pages && !home_layout_is_carousel() && g_activity_count > 1 &&
-           !g_activities[0].music && g_activities[g_activity_count - 1].music;
+    return home_page_count() > 1;
 }
 
 static ui_view_t home_page_of(int idx) {
-    return home_has_pages() && idx >= 0 && idx < g_activity_count && g_activities[idx].music
-        ? VIEW_MUSIC : VIEW_ACTIVITIES;
+    return home_page_view(home_has_pages() && idx >= 0 && idx < g_activity_count ? g_activities[idx].page : 0);
 }
 
 ui_view_t ui_current_page(void) {
@@ -269,13 +271,15 @@ ui_view_t ui_current_page(void) {
 }
 
 void home_page_range(ui_view_t page, int *first, int *count) {
-    int music = g_activity_count;
+    int from = 0, to = g_activity_count;
     if (home_has_pages()) {
-        music = 0;
-        while (music < g_activity_count && !g_activities[music].music) music++;
+        int p = home_page_index(page);
+        while (from < to && g_activities[from].page < p) from++;
+        to = from;
+        while (to < g_activity_count && g_activities[to].page == p) to++;
     }
-    *first = page == VIEW_MUSIC ? music : 0;
-    *count = page == VIEW_MUSIC ? g_activity_count - music : music;
+    *first = from;
+    *count = to - from;
 }
 
 int activity_list_first(void) {
@@ -353,7 +357,7 @@ static void home_select(int idx) {
     g_selected_activity = idx;
 }
 
-/* The Activities key: the running activity's page, Watch when nothing runs */
+/* The Activities key: the running activity's page, the first when nothing runs */
 void home_select_running(void) {
     home_select(home_page_selection(home_page_of(running_activity_index())));
 }
@@ -364,12 +368,13 @@ void home_open_page(ui_view_t page) {
 }
 
 ui_view_t home_last_page(void) {
-    return home_has_pages() ? VIEW_MUSIC : VIEW_ACTIVITIES;
+    return home_page_view(home_page_count() - 1);
 }
 
 bool home_next_page(void) {
-    if (!home_has_pages() || ui_current_page() != VIEW_ACTIVITIES) return false;
-    home_open_page(VIEW_MUSIC);
+    int next = home_page_index(ui_current_page()) + 1;
+    if (next < 1 || next >= home_page_count()) return false;
+    home_open_page(home_page_view(next));
     return true;
 }
 

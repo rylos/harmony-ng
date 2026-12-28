@@ -26,27 +26,27 @@
   let { device, devices, form = $bindable() }: Props = $props();
 
   let picking = $state(false);
-  let ticked = $state<string[]>([]);
+  /** What was ticked or unticked in the sheet: the other rows follow the form, which can change. */
+  let picks = $state<Record<string, boolean>>({});
 
+  const uid = $props.id();
   const others = $derived(devices.filter((each) => each.id !== device.id));
   const linked = $derived(others.filter((each) => form.linkedDevices.includes(each.id)));
 
-  /** Whether the Hub would refuse the link: one of the two has all the links it can have. */
-  function full(other: Device): boolean {
-    if (ticked.includes(other.id)) return false;
+  const ticked = $derived(
+    others.map((each) => each.id).filter((id) => picks[id] ?? form.linkedDevices.includes(id)),
+  );
+  const full = $derived(ticked.length >= LINKS_MAX);
+
+  /** Whether the other device has all the links it can have, none of them to this one. */
+  function otherFull(other: Device): boolean {
     const theirs = linkedIds(other);
-    return (
-      ticked.length >= LINKS_MAX || (theirs.length >= LINKS_MAX && !theirs.includes(device.id))
-    );
+    return theirs.length >= LINKS_MAX && !theirs.includes(device.id);
   }
 
   function pick(): void {
-    ticked = [...form.linkedDevices];
+    picks = {};
     picking = true;
-  }
-
-  function toggle(id: string, checked: boolean): void {
-    ticked = checked ? [...ticked, id] : ticked.filter((each) => each !== id);
   }
 
   function done(): void {
@@ -97,21 +97,34 @@
   onsubmit={done}
   onclose={() => (picking = false)}
 >
-  <ul class="choices">
-    {#each others as other (other.id)}
-      <li>
-        <label>
-          <input
-            type="checkbox"
-            checked={ticked.includes(other.id)}
-            disabled={full(other)}
-            onchange={(event) => toggle(other.id, event.currentTarget.checked)}
-          />
-          <span>{other.name}</span>
-        </label>
-      </li>
-    {/each}
-  </ul>
+  <div>
+    <!-- In the page before its text, so that a screen reader says it. -->
+    <div role="status">
+      {#if full}
+        <p class="full">{t('device_links.full', { name: device.name, max: LINKS_MAX })}</p>
+      {/if}
+    </div>
+    <ul class="choices">
+      {#each others as other (other.id)}
+        {@const whyId = otherFull(other) ? `${uid}-why-${other.id}` : undefined}
+        <li>
+          <label>
+            <input
+              type="checkbox"
+              checked={ticked.includes(other.id)}
+              disabled={!ticked.includes(other.id) && (full || otherFull(other))}
+              aria-describedby={whyId}
+              onchange={(event) => (picks[other.id] = event.currentTarget.checked)}
+            />
+            <span>{other.name}</span>
+          </label>
+          {#if whyId}
+            <p class="why" id={whyId}>{t('device_links.other_full', { max: LINKS_MAX })}</p>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </div>
 </FormSheet>
 
 <style>
@@ -120,6 +133,18 @@
     color: var(--text-variant);
     font-size: var(--size-label);
     line-height: 1.5;
+  }
+
+  .full,
+  .why {
+    margin: 0 0 var(--space-3);
+    color: var(--text-variant);
+    font-size: var(--size-subtitle);
+  }
+
+  /* Under the name, past the checkbox. */
+  .why {
+    margin: calc(-1 * var(--space-2)) 0 var(--space-2) calc(20px + var(--space-3));
   }
 
   /* The sheet cuts what sticks out of it: room for the first row's focus ring. */
