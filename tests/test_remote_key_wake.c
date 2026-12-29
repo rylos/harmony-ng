@@ -491,6 +491,10 @@ int main(void) {
     unlink(path);
     if (mkfifo(path, 0666) != 0) { perror("mkfifo touch_pipe"); return 1; }
     s_touch_w = __real_open(path, O_RDWR | O_NONBLOCK);
+    snprintf(path, sizeof(path), "%s/gyro_pipe", md);
+    unlink(path);
+    if (mkfifo(path, 0666) != 0) { perror("mkfifo gyro_pipe"); return 1; }
+    int gyro_w = __real_open(path, O_RDWR | O_NONBLOCK);
 
     /* the radio: /dev/rfspi is this socket for a process in the remote role */
     struct sockaddr_un sun;
@@ -850,6 +854,22 @@ int main(void) {
     close_button_page();
     g_current_view = view_was;
     snprintf(g_active_activity_id, sizeof(g_active_activity_id), "%s", act_was);
+
+    /* 7b. Motion right after the blank is the remote being put down; later it is picked up */
+    printf("[-] motion after the blank\n");
+    g_suspended_ms += 5000; /* the time a suspend took is in both times */
+    for (int late = 0; late < 2; late++) {
+        struct input_event mv[2];
+        fill_event(&mv[0], EV_ABS, ABS_X, 100 + late);
+        fill_event(&mv[1], EV_SYN, 0, 0);
+        reset_idle_timer();
+        screen_off();
+        snprintf(g_battery_info.powersource, sizeof(g_battery_info.powersource), "battery");
+        if (late) usleep(REMOTE_MOTION_SETTLE_MS * 1000);
+        if (__real_write(gyro_w, mv, sizeof(mv)) != (ssize_t)sizeof(mv)) perror("write motion");
+        CHECK(wait_screen(true, 500) == (late == 1), "motion %s the screen",
+              late ? "2 s after the blank lights" : "at the blank does not light");
+    }
 
     /* 8. The gesture screen, through the touch device and the real main loop: a swipe up goes out
      *    while the finger is still on the screen, hold frames follow while it stays, and the

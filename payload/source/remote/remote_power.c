@@ -266,7 +266,7 @@ bool remote_gyro_wake_allowed(void) {
 
 bool remote_motion_wakes_screen(uint64_t now_boot_ms) {
     return !g_screen_on && g_gyro_enabled && remote_gyro_wake_allowed() &&
-           now_boot_ms - s_last_blank_time_ms >= REMOTE_MOTION_SETTLE_MS;
+           ms_since(now_boot_ms, s_last_blank_time_ms) >= REMOTE_MOTION_SETTLE_MS;
 }
 
 bool remote_on_external_power(void) {

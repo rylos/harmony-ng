@@ -298,6 +298,7 @@ int main(void) {
     CHECK(!g_screen_on && s_last_blank_time_ms >= before_blank, "the blank stamps its time");
     uint64_t blank_ms = s_last_blank_time_ms;
     CHECK(!remote_motion_wakes_screen(blank_ms), "motion at the blank does not wake the screen");
+    CHECK(!remote_motion_wakes_screen(blank_ms - 1), "nor with a time read just before the blank");
     CHECK(!remote_motion_wakes_screen(blank_ms + REMOTE_MOTION_SETTLE_MS - 1), "nor just before 2 s");
     CHECK(remote_motion_wakes_screen(blank_ms + REMOTE_MOTION_SETTLE_MS), "motion 2 s after the blank wakes it");
     g_gyro_enabled = false;
