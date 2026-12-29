@@ -850,6 +850,17 @@ int close(int fd) {
     return real_close(fd);
 }
 
+/* HARMONY_MOCK_NO_INOTIFY=1: refused, as on a Hub out of inotify instances */
+int inotify_init1(int flags) {
+    static int (*real_in_init)(int) = NULL;
+    if (getenv("HARMONY_MOCK_NO_INOTIFY")) {
+        errno = EMFILE;
+        return -1;
+    }
+    if (!real_in_init) real_in_init = dlsym(RTLD_NEXT, "inotify_init1");
+    return real_in_init ? real_in_init(flags) : -1;
+}
+
 int inotify_add_watch(int fd, const char *pathname, uint32_t mask) {
     init_real_functions();
     char resolved[512];

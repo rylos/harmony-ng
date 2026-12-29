@@ -12,7 +12,7 @@ build_test -Wall -O2 -include sys/stat.h -include time.h -Dmain=hub_rf_main -I"$
 # A remote system update (kernel + root file system) cut at any step, unconfirmed, refused
 python3 "$SCRIPT_DIR/test_remote_system_update.py"
 # Pictures from the Hub on a remote's screen (remote_picture.c)
-build_test -Wall -O2 -fsanitize=address -I"$REPO_ROOT/payload/source" -I"$REPO_ROOT/payload/source/remote" -o "$BUILD_DIR/test_remote_picture" "$SCRIPT_DIR/test_remote_picture.c" "$REPO_ROOT/payload/source/remote/remote_picture.c" -lpthread && "$BUILD_DIR/test_remote_picture"
+build_test -Wall -O2 -fsanitize=address -I"$REPO_ROOT/payload/source" -I"$REPO_ROOT/payload/source/remote" -o "$BUILD_DIR/test_remote_picture" "$SCRIPT_DIR/test_remote_picture.c" -lpthread && "$BUILD_DIR/test_remote_picture"
 # When the remote takes one: the RAM, /tmp and flash it needs, power, the last update confirmed
 build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -I"$REPO_ROOT/payload/source/remote" -o "$BUILD_DIR/test_remote_system_accept" "$SCRIPT_DIR/test_remote_system_accept.c" \
     && "$BUILD_DIR/test_remote_system_accept"

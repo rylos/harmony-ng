@@ -260,7 +260,7 @@ Each line is `ms screen theme layout render_us present_us flipped decodes scales
 - `theme`, `layout`: the theme's name and the home layout (`list`, `grid` or `carousel`);
 - `render_us`: time to draw the frame;
 - `present_us`: time to show it;
-- `flipped`: `1` when the frame was shown by page flipping, `0` when it was copied into every framebuffer page;
+- `flipped`: `1` when the frame was shown by page flipping, `0` when it was copied (always on the Linux 6.18 system, where a change of the page can leave the screen lit with no picture);
 - `decodes`, `scales`: PNG images decoded, and scaled to a new size, while drawing the frame. Both are 0 once a screen's images are cached.
 
 Each paced transition step logs a `transition` line. Its `render_us` measures composition, and `present_us` includes refresh pacing. The screen that started the transition logs its first step as part of its own `present_us`. Later steps run between input events. Do not add the first step twice. For a drag the screen line includes the cost of preparing the neighbour on the first movement.

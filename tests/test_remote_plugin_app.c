@@ -10,6 +10,7 @@
  *   - keys: the classes the manifest takes are sent (press, repeat, release), others go to the
  *     Hub; Back the app does not take leaves it; a key held from before the start is not sent
  *   - touch only with the "touch" key class
+ *   - its frames wait for the refresh, like a scroll's
  *   - the screen off pauses the app (SIGSTOP after HNG_UI_PAUSE), on resumes it
  *   - stop: HNG_UI_STOP, the app exits, "stopped" reported; an app that exits on its own with an
  *     error is "crashed"; an app that says exit is stopped
@@ -343,6 +344,16 @@ static const char *events(void) {
     fclose(f);
     s_log[n] = '\0';
     return s_log;
+}
+
+/* Frames go nowhere here: only whether they wait for the refresh */
+static int s_presents;
+static bool s_waited;
+bool __wrap_fb_present(const uint16_t *frame, bool wait_vsync) {
+    (void)frame;
+    s_presents++;
+    s_waited = wait_vsync;
+    return false;
 }
 
 static void clear_events(void) { unlink(RPLUGIN_DATA_DIR "/game/events.log"); }
@@ -847,6 +858,12 @@ int main(void) {
     CHECK(last_state("game") == RF_APP_STATE_RUNNING, "running is reported to the Hub");
     CHECK(remote_plugin_app_launch("other", 0, NULL, true) == RF_PLUGIN_ERR_BUSY, "another app does not start meanwhile");
     CHECK(remote_plugin_app_launch("game", 0, NULL, true) == 0, "starting it again brings it to the front");
+    static uint16_t fb[FB_WIDTH * FB_HEIGHT];
+    g_fb_mem = fb;
+    s_presents = 0;
+    render_screen();
+    CHECK(s_presents == 1 && s_waited, "a frame of the app waits for the refresh");
+    g_fb_mem = NULL;
     RUN_UNTIL(has("msg 81"), 3000);
     CHECK(has("env id=game lang=") && has("entry=apps fd=3 canvas=4 cwd=" RPLUGIN_DATA_DIR "/game"),
           "the environment, and its data folder as the working directory");

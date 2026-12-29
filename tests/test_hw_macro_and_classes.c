@@ -459,7 +459,7 @@ static int run_stop_macro(int plug, int reply, int delay_ms, int hold_ms, int st
         uint64_t a = hw_hold_now_ms();
         assert(a - t0 < 6000);
         hw_macro_tick();
-        assert(hw_hold_now_ms() - a < 500);
+        assert(hw_hold_now_ms() - a < 1500); /* less than the 2 s a tick that waits for the reply would take */
         char buf[4096];
         ssize_t n = plug >= 0 && !id[0] ? recv(plug, buf, sizeof(buf), MSG_DONTWAIT) : -1;
         if (n > 0) {

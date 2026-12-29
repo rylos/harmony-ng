@@ -328,6 +328,7 @@ static void run_oversize(const char *name, size_t plen) {
 
 /* ---- 5. the broker answers one ping, then nothing more ---- */
 static volatile int g_pings;
+static volatile int g_pong_go; /* the tick that sent the ping is over: its answer must not come within it */
 
 static void *broker_vanishes(void *arg) {
     (void)arg;
@@ -338,7 +339,10 @@ static void *broker_vanishes(void *arg) {
     while (g_pings < 2 && read_packet(c, buf, sizeof(buf))) {
         if (buf[0] != 0xC0) continue;
         const uint8_t pong[2] = {0xD0, 0x00};
-        if (g_pings == 0) send(c, pong, sizeof(pong), 0);
+        if (g_pings == 0) {
+            for (int i = 0; i < 300 && !g_pong_go; i++) usleep(10000);
+            send(c, pong, sizeof(pong), 0);
+        }
         g_pings++;
     }
     for (int i = 0; i < 300 && !g_big_stage; i++) usleep(10000);
@@ -469,6 +473,7 @@ int main(void) {
     mqtt_connect();
     g_skip_s += 31;
     mqtt_tick();
+    g_pong_go = 1;
     wait_pings(1);
     g_skip_s += 31; /* the main loop was busy: the answer waits in the socket */
     mqtt_tick();
