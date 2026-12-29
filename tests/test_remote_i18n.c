@@ -76,6 +76,14 @@ static bool may_equal_en(remote_str_id_t id, remote_lang_t lang) {
     return false;
 }
 
+/* The letters of text_accented() (remote_text.inc) */
+static bool drawn_accent(unsigned cp) {
+    static const char *const drawn = "ÀÁÂÃÄÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäèéêëìíîïñòóôõöùúûüýÿ";
+    for (const unsigned char *p = (const unsigned char *)drawn; *p; p += 2)
+        if ((unsigned)(((p[0] & 0x1F) << 6) | (p[1] & 0x3F)) == cp) return true;
+    return false;
+}
+
 int main(void) {
     g_language = REMOTE_LANG_HE;
     assert(remote_lang_is_rtl()); /* embedded-assets build */
@@ -128,7 +136,7 @@ int main(void) {
     remote_lang_cycle();
     assert(g_language == REMOTE_LANG_EN);
 
-    /* 4. Verify all strings across all languages are non-empty, ASCII-safe (except HE),
+    /* 4. Verify all strings across all languages are non-empty, drawable without the font asset (except HE),
      * match EN printf format specifiers, and are not left copy-pasted from EN. */
     for (int s = 0; s < STR_COUNT; s++) {
         remote_str_id_t id = (remote_str_id_t)s;
@@ -146,8 +154,15 @@ int main(void) {
 
             for (size_t i = 0; i < strlen(str); i++) {
                 unsigned char c = (unsigned char)str[i];
+                /* U+00C0 to U+00FF: the remote makes these from the letter and the accent of the
+                 * theme's font. The others need the font asset, which a remote may not have. */
+                unsigned char d = (unsigned char)str[i + 1];
+                if (lang != REMOTE_LANG_HE && c == 0xC3 && d >= 0x80 && d <= 0xBF && drawn_accent(0xC0 + d - 0x80)) {
+                    i++;
+                    continue;
+                }
                 if (lang != REMOTE_LANG_HE && (c < 32 || c > 126)) {
-                    fprintf(stderr, "[-] Non-ASCII character 0x%02X at pos %zu in lang %s (str_id %d): '%s'\n",
+                    fprintf(stderr, "[-] Character the remote may not draw, 0x%02X at pos %zu in lang %s (str_id %d): '%s'\n",
                             c, i, remote_lang_code(lang), s, str);
                     assert(false);
                 }
@@ -175,7 +190,7 @@ int main(void) {
     assert(strcmp(tr_lang(STR_DETAIL_ON, REMOTE_LANG_FR), "Actif") == 0);
     assert(strcmp(tr_lang(STR_DETAIL_ON, REMOTE_LANG_NL), "Aan") == 0);
     assert(strcmp(tr_lang(STR_DETAIL_ON, REMOTE_LANG_ES), "Si") == 0);
-    assert(strcmp(tr_lang(STR_DETAIL_ON, REMOTE_LANG_IT), "Si") == 0);
+    assert(strcmp(tr_lang(STR_DETAIL_ON, REMOTE_LANG_IT), "Sì") == 0);
     assert(strcmp(tr_lang(STR_DETAIL_ON, REMOTE_LANG_HE), "פעיל") == 0);
     assert(strcmp(tr_lang(STR_DETAIL_OFF, REMOTE_LANG_EN), "Off") == 0);
     assert(strcmp(tr_lang(STR_DETAIL_OFF, REMOTE_LANG_DE), "Aus") == 0);
@@ -206,7 +221,7 @@ int main(void) {
     assert(strcmp(tr(STR_LANGUAGE), "Idioma") == 0);
 
     g_language = REMOTE_LANG_IT;
-    assert(strcmp(tr(STR_ACTIVITIES), "Attivita") == 0);
+    assert(strcmp(tr(STR_ACTIVITIES), "Attività") == 0);
     assert(strcmp(tr(STR_LANGUAGE), "Lingua") == 0);
 
     printf("[+] All remote i18n tests passed successfully!\n");

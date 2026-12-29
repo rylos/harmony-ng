@@ -441,7 +441,7 @@ Tap the page heading, swipe left to right or press Back to return to the categor
   `remote_bidi_v1` helper and `remote_fonts_v1.bin` font asset stay in `/data` and are excluded
   from remote OTA archives. Re-run USB deployment to update these versioned assets. If they are
   absent, invalid or incompatible, menus fall back to English without overwriting the saved
-  language; unsupported label characters show `?`. Restart after installing the assets.
+  language; accented letters stay (the remote makes them from the letter and the accent of the theme's font), a few such as `ç` lose their mark, other unsupported characters show `?`. Restart after installing the assets.
   Device names and activity screen-button labels support UTF-8; device command rows remain
   ASCII-only. Hebrew niqqud and Arabic shaping are not supported.
 - **`Sync Config from Hub`**: shows the config version (`[NEW]` when the Hub has a newer one) and asks the Hub for a full config push.

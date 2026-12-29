@@ -49,10 +49,50 @@ static void check_english_layout(void) {
     g_fb_mem = NULL;
 }
 
+static void draw_text(uint16_t *out, const char *text) {
+    memset(g_backbuffer, 0, sizeof(g_backbuffer));
+    fb_draw_text_aa(10, 20, text, 0xffff, &g_font_main);
+    memcpy(out, g_backbuffer, sizeof(g_backbuffer));
+    memset(g_backbuffer, 0, sizeof(g_backbuffer));
+}
+
+/* An accented letter is the letter of the same font, at the same place, with an accent above it. It
+ * needs no font asset. The others come from the asset, and lose their mark without it. */
+static void check_accents(bool have_font) {
+    static uint16_t plain[FB_WIDTH * FB_HEIGHT], accented[FB_WIDTH * FB_HEIGHT];
+    static const char *const pairs[][2] = {
+        {"a", "à"}, {"e", "è"}, {"e", "é"}, {"o", "ò"}, {"u", "ù"}, {"E", "È"}, {"A", "À"}, {"u", "ü"}, {"N", "Ñ"}};
+    for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
+        const glyph_aa_t *g = &g_font_main.glyphs[pairs[i][0][0] - 32];
+        int above = 0;
+        draw_text(plain, pairs[i][0]);
+        draw_text(accented, pairs[i][1]);
+        for (int y = 0; y < FB_HEIGHT; y++)
+            for (int x = 0; x < FB_WIDTH; x++) {
+                int at = y * FB_WIDTH + x;
+                if (y >= 20 + g->oy) assert(plain[at] == accented[at]);
+                else above += accented[at] != 0;
+            }
+        assert(above > 0);
+        assert(fb_text_width_aa(pairs[i][0], &g_font_main) == fb_text_width_aa(pairs[i][1], &g_font_main));
+    }
+    /* acute and grave lean to opposite sides; the i loses its dot */
+    draw_text(plain, "é");
+    draw_text(accented, "è");
+    assert(memcmp(plain, accented, sizeof(plain)) != 0);
+    draw_text(plain, "i");
+    draw_text(accented, "ì");
+    assert(memcmp(plain, accented, sizeof(plain)) != 0);
+    draw_text(plain, "c");
+    draw_text(accented, "ç");
+    assert((memcmp(plain, accented, sizeof(plain)) == 0) == !have_font);
+}
+
 int main(int argc, char **argv) {
     int fails_after_start = argc > 1 && !strcmp(argv[1], "fails-after-start");
     int expected = argc > 1 && (!strcmp(argv[1], "ready") || fails_after_start);
     assert(fb_text_support_available() == expected);
+    check_accents(!(argc > 1 && !strcmp(argv[1], "no-font")));
     g_language = REMOTE_LANG_HE;
     if (fails_after_start) {
         uint32_t out[512];
