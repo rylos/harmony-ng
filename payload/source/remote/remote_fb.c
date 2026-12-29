@@ -480,7 +480,7 @@ void fb_draw_text_aa(int x, int y, const char *text, uint16_t fg_color, const fo
         if (text_accented(visual[i], font, &a)) {
             int left = pen_x + a.letter->ox, top = y + a.letter->oy + a.skip;
             draw_glyph(left, top, a.letter, font, fg_color, a.skip, false);
-            int gap = a.marks == 2 ? a.mark->w : 0;
+            int gap = a.marks == 2 ? TEXT_DOTS_GAP : 0;
             int mark_x = left + (a.letter->w - a.marks * a.mark->w - gap) / 2;
             int mark_y = top - 1 - a.mark->h;
             for (int m = 0; m < a.marks; m++)

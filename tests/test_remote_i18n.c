@@ -76,9 +76,10 @@ static bool may_equal_en(remote_str_id_t id, remote_lang_t lang) {
     return false;
 }
 
-/* The letters of text_accented() (remote_text.inc) */
+/* The letters text_accented() (remote_text.inc) makes in every font. A circumflex, and the dots of ï,
+ * can be too wide for the letter: then they need the font asset. */
 static bool drawn_accent(unsigned cp) {
-    static const char *const drawn = "ÀÁÂÃÄÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäèéêëìíîïñòóôõöùúûüýÿ";
+    static const char *const drawn = "ÀÁÃÄÈÉËÌÍÑÒÓÕÖÙÚÜÝàáãäèéëìíñòóõöùúüýÿ";
     for (const unsigned char *p = (const unsigned char *)drawn; *p; p += 2)
         if ((unsigned)(((p[0] & 0x1F) << 6) | (p[1] & 0x3F)) == cp) return true;
     return false;
@@ -154,8 +155,8 @@ int main(void) {
 
             for (size_t i = 0; i < strlen(str); i++) {
                 unsigned char c = (unsigned char)str[i];
-                /* U+00C0 to U+00FF: the remote makes these from the letter and the accent of the
-                 * theme's font. The others need the font asset, which a remote may not have. */
+                /* The remote makes some accented letters from the theme's font. The others need the
+                 * font asset, which a remote may not have. */
                 unsigned char d = (unsigned char)str[i + 1];
                 if (lang != REMOTE_LANG_HE && c == 0xC3 && d >= 0x80 && d <= 0xBF && drawn_accent(0xC0 + d - 0x80)) {
                     i++;

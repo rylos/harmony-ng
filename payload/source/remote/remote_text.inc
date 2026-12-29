@@ -142,6 +142,7 @@ static const glyph_aa_t *text_glyph(uint32_t cp, const font_aa_t **font) {
 /* An accented Latin letter as the font's own letter and accent. The font asset has these letters
  * too, but only in its own face: next to the letters of a theme they look like another font, at
  * another height. */
+#define TEXT_DOTS_GAP 1 /* columns between the dots of a diaeresis */
 typedef struct {
     const glyph_aa_t *letter, *mark;
     int skip;    /* rows of the letter left out: the dot of the i */
@@ -166,10 +167,12 @@ static bool text_accented(uint32_t cp, const font_aa_t *font, text_accented_t *a
     a->marks = accent == ':' ? 2 : 1;
     a->mark = &font->glyphs[(a->mirror ? '`' : accent == ':' ? '.' : accent) - 32];
     a->skip = 0;
-    /* the ^ of some fonts is wider than the letter: no accent */
-    if (!a->letter->h || !a->mark->h ||
-        (accent == '^' && a->mark->w > a->letter->w)) return false;
+    if (!a->letter->h || !a->mark->h) return false;
+    /* the ^ of some fonts is wider than the letter, and so are two dots over an i: no accent */
+    if (accent == '^' && a->mark->w > a->letter->w) return false;
+    if (a->marks == 2 && 2 * a->mark->w + TEXT_DOTS_GAP > a->letter->w + 2) return false;
     if (letter == 'i') {
+        if (a->letter->h < 3) return false; /* no room for a dot, a gap and a stem */
         /* the emptiest row of the upper half is the gap below the dot */
         int gap = 1, least = text_row_ink(font, a->letter, 1);
         for (int r = 2; r < a->letter->h / 2; r++) {
