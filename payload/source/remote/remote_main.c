@@ -1395,8 +1395,9 @@ int main(int argc, char **argv) {
         if (g_gyro_fd >= 0 && FD_ISSET(g_gyro_fd, &rfds)) {
             struct input_event ev[16];
             ssize_t n = read(g_gyro_fd, ev, sizeof(ev));
-            bool allow_gyro_wake = remote_gyro_wake_allowed();
-            if (n > 0 && !g_screen_on && g_gyro_enabled && allow_gyro_wake) {
+            /* An event of the first moments after the blank is read and dropped, so it cannot
+             * wake the screen later either */
+            if (n > 0 && remote_motion_wakes_screen(get_boot_ms())) {
                 log_power_debug("[*] Accelerometer INT1 motion interrupt, waking display\n");
                 reset_idle_timer(); /* wakes and redraws; no second fb_set_blank(false) */
             }

@@ -11,6 +11,7 @@
  *     reaches its suspend: no suspend.
  *  4. SIGUSR2 only asks for the deep standby; the handler itself suspends nothing.
  *  5. A TIME_SYNC that steps the clock forward does not make the idle timer expire at once.
+ *  7. Motion does not wake the screen in the first 2 s after a blank, and does after that.
  *
  * Run with the mock library and a fresh mock root:
  *   HARMONY_MOCK_DIR=<dir> LD_PRELOAD=libmock_hardware.so ./test_remote_power_paths
@@ -284,6 +285,27 @@ int main(void) {
     CHECK(is_usb_hardware_connected(), "unreadable powersource preserves g_usb_connected=true");
     g_usb_connected = false;
     CHECK(!is_usb_hardware_connected(), "unreadable powersource preserves g_usb_connected=false");
+
+    /* 7. Putting the remote down as the screen goes dark does not light it again */
+    bool saved_gyro = g_gyro_enabled;
+    g_gyro_enabled = true;
+    snprintf(g_battery_info.powersource, sizeof(g_battery_info.powersource), "battery");
+    s_last_blank_time_ms = 1;
+    g_screen_on = true;
+    uint64_t before_blank = get_boot_ms();
+    fb_set_blank(true);
+    snprintf(g_battery_info.powersource, sizeof(g_battery_info.powersource), "battery");
+    CHECK(!g_screen_on && s_last_blank_time_ms >= before_blank, "the blank stamps its time");
+    uint64_t blank_ms = s_last_blank_time_ms;
+    CHECK(!remote_motion_wakes_screen(blank_ms), "motion at the blank does not wake the screen");
+    CHECK(!remote_motion_wakes_screen(blank_ms + REMOTE_MOTION_SETTLE_MS - 1), "nor just before 2 s");
+    CHECK(remote_motion_wakes_screen(blank_ms + REMOTE_MOTION_SETTLE_MS), "motion 2 s after the blank wakes it");
+    g_gyro_enabled = false;
+    CHECK(!remote_motion_wakes_screen(blank_ms + 60000), "not with Pickup Wake off");
+    g_gyro_enabled = true;
+    snprintf(g_battery_info.powersource, sizeof(g_battery_info.powersource), "cradle");
+    CHECK(!remote_motion_wakes_screen(blank_ms + 60000), "not on the cradle");
+    g_gyro_enabled = saved_gyro;
 
     CHECK(s_system_calls >= 0, "no helper reached the host (system() wrapped)");
     if (s_fail) {

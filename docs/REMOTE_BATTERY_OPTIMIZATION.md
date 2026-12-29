@@ -61,14 +61,14 @@ Older builds wrote the controller's registers over raw I2C (`/dev/i2c-1`, addres
 The ST LIS3DH 3-axis accelerometer provides lift-to-wake functionality. In `remote_ui`, motion wake is entirely **event-driven via hardware interrupt**:
 
 1. **Light Standby** (screen off, before the suspend):
-   - Configures LIS3DH INT1 threshold (`int1_threshold=5`, `int1_duration=1`) at start.
+   - Configures LIS3DH INT1 threshold (`int1_threshold=10`, `int1_duration=3`) at start.
    - Motion assertions route directly to Linux GPIO IRQ 108 (`/dev/input/event1`).
    - Main event thread `select()` multiplexes `/dev/input/event1` with physical buttons whenever the screen is off, Tilt / Pickup Wake is on and the remote is off the cradle.
    - **Zero I2C bus transactions** while stationary (eliminates 18,000 I2C reads/hour, saving ~4.0 mA).
    - Instantaneous wake on pickup when acceleration exceeds threshold.
 2. **Deep Standby** (suspend to RAM, on battery):
-   - The processor sleeps; motion does not wake it.
-   - **Wake Triggers**: any physical keypad button, cradle or USB power, and the hourly MSP430 alarm.
+   - The processor sleeps; motion wakes it when Tilt / Pickup Wake is on, as on the stock firmware.
+   - **Wake Triggers**: any physical keypad button, motion, cradle or USB power, and the hourly MSP430 alarm.
 
 ---
 
@@ -89,7 +89,7 @@ The remote's UI and input dispatch thread runs an event-driven `select()` loop m
 | :--- | :--- | :--- | :--- |
 | **Docked / Charging** | Unlimited | • **Dock Connect / Disconnect** (cradle ↔ battery transition)<br>• **Any Physical Button**<br>• **A touch or a capacitive key** (when enabled)<br>• **The Hub** over RF | TPS6507x PMIC (AC powered, no battery drain); motion is not watched while powered |
 | **Light Standby** | From the blank until deep standby starts | • **Motion / Pickup** (LIS3DH INT1 hardware IRQ)<br>• **Any Physical Button**<br>• **A touch or a capacitive key** (when enabled)<br>• **The Hub** over RF | LIS3DH INT1 (Hardware IRQ only, 0 I2C reads) |
-| **Deep Standby** | Suspend to RAM on battery (at once by default) | • **Any Physical Button** (Power, Activities, Devices, OK, Vol, etc.)<br>• **Placing on Dock** (cradle connect)<br>• **The hourly MSP430 alarm** (reports, then suspends again) | None (Hardware IRQ only) |
+| **Deep Standby** | Suspend to RAM on battery (at once by default) | • **Any Physical Button** (Power, Activities, Devices, OK, Vol, etc.)<br>• **Motion / Pickup** (when Tilt / Pickup Wake is on)<br>• **Placing on Dock** (cradle connect)<br>• **The hourly MSP430 alarm** (reports, then suspends again) | None (Hardware IRQ only) |
 
 *Note: In light standby a touch on the glass wakes the screen when touch is enabled in Settings. A suspended remote (deep standby) does not wake on touch.*
 

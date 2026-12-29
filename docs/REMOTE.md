@@ -279,13 +279,13 @@ The Harmony Elite remote features a **1,300 mAh (3.7V Li-ion, ~4.81 Wh)** batter
 | :--- | :--- | :--- | :--- |
 | **Active** | While interacting | Screen ON (PWM 1-5), CPU @ 456 MHz, Clearpad touch active, LIS3DH at the stock 25 Hz with a motion interrupt (no polling) | N/A |
 | **Light Standby** | From the blank until deep standby is due (2 s with the default "at once"; for ever with "never" or while the remote is powered) | Screen OFF (`FB_BLANK_POWERDOWN`), Backlight 0, ClearPad touch in its own doze between touches, CPU in WFI, LIS3DH INT1 IRQ active (0 I2C reads) | • **Pickup / Motion** (LIS3DH INT1 hardware IRQ)<br>• **Any Physical Button**<br>• **Touch and the capacitive keys** (when enabled)<br>• **The Hub over RF** (wake request) |
-| **Deep Standby** | When the Deep standby setting is due (default: 2 s after the blank), on battery only | Kernel suspend to RAM: processor stopped, the MSP430 keeps the keys and the alarm | • **Any Physical Button** (Power, Activities, Devices, OK, Vol, D-pad, etc.)<br>• **The cradle**<br>• **The hourly MSP430 alarm** (reports, then sleeps again) |
+| **Deep Standby** | When the Deep standby setting is due (default: 2 s after the blank), on battery only | Kernel suspend to RAM: processor stopped, the MSP430 keeps the keys and the alarm | • **Any Physical Button** (Power, Activities, Devices, OK, Vol, D-pad, etc.)<br>• **Pickup / Motion** (when Tilt / Pickup Wake is on)<br>• **The cradle**<br>• **The hourly MSP430 alarm** (reports, then sleeps again) |
 
 Deep standby is the kernel's suspend to RAM, on battery only. The **Deep standby** setting picks
 when it starts after the screen blanks: **at once** (the default since 2026-11, as the stock
 firmware does: 2 s after the blank, the time for a key release and its acknowledgement), 15, 30,
-60, 120 or 240 minutes, or never. In suspend only a physical button, the cradle and the hourly
-MSP430 alarm wake the remote; RF wake requests from the Hub do not reach it. After an alarm wake
+60, 120 or 240 minutes, or never. In suspend only a physical button, motion (with Tilt / Pickup Wake
+on), the cradle and the hourly MSP430 alarm wake the remote; RF wake requests from the Hub do not reach it. After an alarm wake
 the remote stays up until it has linked and reported its battery (at most 8 s), then suspends
 again, so a sleeping remote reports once an hour. **Powered (cradle, USB or charging) it never
 suspends**: the Hub can wake it, push config and update it over RF at any time.
@@ -325,7 +325,7 @@ Live hardware telemetry was captured via battery ADC moving-average tracking (`/
 1. **`FB_BLANK_POWERDOWN` (4)**: The TI DaVinci DM365 framebuffer driver rejects standard `FB_BLANK_NORMAL` (1) with `EINVAL`. Calling `ioctl(fb_fd, FBIOBLANK, 4)` completely powers down the DaVinci LCD raster controller and halts DDR memory DMA transfers.
 2. **Touch controller left to its kernel driver**: `remote_ui` no longer writes to the Synaptics ClearPad over raw I2C (`/dev/i2c-1`, address `0x20`). The stock firmware never does. The kernel's `clearpad` driver owns the controller: at a suspend it masks the touch interrupt, at the resume it reads the controller once and unmasks it. Nobody puts the controller into its sleep mode, on stock either; it dozes by itself between touches. The raw writes (sensor sleep before each suspend) only ran on remotes where `/dev/i2c-1` had been created by hand, so remotes behaved differently. On those remotes the controller now stays in its doze during a suspend, so deep standby may draw slightly more (not measured). The Stage 2 figures above were measured with the writes.
 3. **Hardware Interrupt-Driven Motion Wake (LIS3DH INT1)**:
-   - Configures LIS3DH hardware motion threshold (`int1_threshold=5`, `int1_duration=1`).
+   - Configures LIS3DH hardware motion threshold (`int1_threshold=10`, `int1_duration=3`).
    - Motion assertions trigger Linux GPIO IRQ 108 directly on `/dev/input/event1`.
    - The main loop watches `/dev/input/event1` next to the buttons whenever the screen is off, Tilt / Pickup Wake is on and the remote runs on battery (on the cradle, on USB or while charging, motion does not wake it).
    - Eliminates 100% of I2C bus traffic while stationary (0 I2C reads/hour, saving ~4.0 mA).
@@ -513,7 +513,9 @@ settings does not restore the schedule. The schedule itself uses no extra RF fie
 - **`Devices key`** (**`Home key`** on the Ultimate and Touch): `[ DEVICES ]` or `[ ACTIVITIES ]`: choose where the right capacitive key (`KEY_HOME`, 102) takes you. The row and the key hints name the capacitive keys as the remote prints them, from its skin id: Activities and Devices on the Elite, 950 and Pro 2400 (and when the skin cannot be read), a star and a house on the Ultimate and Touch. With Activities selected, both capacitive keys open the activity list. In the carousel, the running activity is selected. Home still opens Devices if no activities are configured. To reach all devices with touch enabled and no navigation keys, open the top level of Settings and press `Prev Tab`. The remote remembers the choice separately for each interface. Harmony-NG defaults to Devices (`home_key_activities`). Original defaults to Activities (`original_home_activities`), with Devices available from the left footer button. Both preferences are local and reset to their defaults after a factory reset. Home commands inside activities are unchanged.
 
 ### 4. Power
-- **`Tilt / Pickup Wake`**: `[ ON ]` or `[ OFF ]`. LIS3DH lift-to-wake while the screen is off. The
+- **`Tilt / Pickup Wake`**: `[ ON ]` or `[ OFF ]`. LIS3DH lift-to-wake while the screen is off. Motion
+  in the first 2 s after the screen goes dark is ignored, so putting the remote down does not light it
+  again. The
   sensor runs with the stock setup (`data_rate` 0x30 = 25 Hz, INT1 threshold 10, duration 3) and is
   powered down when this is `OFF`. The rate is not a setting: `data_rate` takes a raw `CTRL_REG1`
   byte, not Hz.
