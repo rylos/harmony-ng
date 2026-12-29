@@ -2,6 +2,7 @@
 #define HARMONY_RF_PROTO_H
 
 #include <ctype.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -81,6 +82,17 @@
 #define RF_OTA_HDR_DATA            0x60
 #define RF_OTA_HDR_ACK             0x10
 #define RF_OTA_DATA_BYTES          26
+/* The same frame with 59 data bytes. It goes in bursts, which need a radio on both sides that has
+ * them: the nRF52840 dongle's bulk channel, or a CC2544 with changed firmware (not the stock one). The remote's
+ * frames are 21 <number> <0x60 | idx[3:0] | ack> <idx[11:4]> <data[59]>. A remote_ui that takes them
+ * puts RF_LARGE_DATA_BYTES in payload[9] of its START ACK and the chunk to resume from, in chunks of this
+ * size, in [10..12]. It does not know its CC2544's loop: a Hub that gets no answer to large frames
+ * sends the small ones. */
+#define RF_LARGE_FRAME_ID          0x21
+/* In <number>: the bytes after it are mixed with a pattern. The CC2544 loses some contents nearly every
+ * time, so the dongle sends every second round this way. */
+#define RF_LARGE_MIXED             0x40
+#define RF_LARGE_DATA_BYTES        59
 /* Chunk size of the stop-and-wait transfer (RF_MSG_OTA_CHUNK: index, length, 22 data bytes) */
 #define RF_OTA_CHUNK_BYTES         22
 /* Largest OTA image: chunk counts are 16-bit and the stop-and-wait chunks are the smallest */
@@ -100,6 +112,8 @@
 #define RF_ICON_STATUS_OK              0x00  /* Ready for chunk streaming */
 #define RF_ICON_STATUS_ALREADY_EXISTS  0x04  /* Remote already possesses exact icon */
 #define RF_ICON_STATUS_BAD_ID         0x05  /* Remote refused the icon id (see rf_icon_id_valid) */
+#define RF_ICON_BY_BLOB               0xF3  /* ICON_START ACK payload[2], status OK: the remote takes the icon as
+                                               RF_BLOB_KIND_ICON in place of ICON_CHUNK and ICON_END */
 #define RF_ICON_ID_MAX                 19    /* ICON_START payload[5..24]: id + terminating zero */
 #define RF_ICON_MAX_BYTES              16384 /* largest icon file either side accepts */
 
@@ -438,10 +452,15 @@ static inline int rf_plugin_id_valid(const char *id) {
 #define RF_BLOB_KIND_IR_CONFIG     0x03  /* Hub -> Remote: the codes and bindings the remote sends (ir_remote_config.h) */
 #define RF_BLOB_KIND_IR_LEARNED    0x04  /* Remote -> Hub: a code learned on the remote (raw timings, text) */
 #define RF_BLOB_KIND_SYSTEM        0x05  /* Hub -> Remote: kernel, root file system and their installer (remote_system.h) */
+#define RF_BLOB_KIND_PICTURE       0x06  /* one or more whole pictures, MPEG-1 video or one JPEG: shown full screen (remote_picture.c) */
+#define RF_BLOB_KIND_ICON          0x07  /* Hub -> Remote: the PNG of the RF_MSG_ICON_START before it (RF_ICON_BY_BLOB) */
+#define RF_BLOB_KIND_CONFIG        0x08  /* Hub -> Remote: the frames of a config push, after its CONFIG_END clear, as records:
+                                            type, payload length n (its zeros at the end left out), n payload bytes */
 #define RF_BLOB_FMT_TGZ            0x01  /* tar.gz */
 #define RF_BLOB_FMT_RAW            0x02  /* as it is (the IR kinds: the blob names its own format) */
 #define RF_BLOB_FMT_TAR            0x03  /* tar, not compressed (what is in it is) */
 #define RF_BLOB_MAX_BYTES          (16u * 1024u * 1024u) /* the largest blob either side takes */
+#define RF_PICTURE_MAX_BYTES       (64u * 1024u)
 #define RF_PLUGIN_MAX_BYTES        (4u * 1024u * 1024u)  /* the largest plugin package (received in RAM) */
 #define RF_BLOB_STOP_WAIT_MAX_BYTES (65535u * RF_BLOB_CHUNK_BYTES) /* RF_MSG_BLOB_CHUNK has a 16-bit index */
 #define RF_BLOB_CHUNK_BYTES        22    /* data bytes of one RF_MSG_BLOB_CHUNK */
@@ -454,6 +473,7 @@ static inline int rf_plugin_id_valid(const char *id) {
 #define RF_BLOB_INSTALL_FAILED     0x07  /* payload[2] says why (RF_PLUGIN_ERR_*) */
 #define RF_BLOB_HAVE               0x08  /* START: the receiver holds this blob (size and CRC32) already: nothing follows */
 #define RF_BLOB_NO_POWER           0x09  /* RF_BLOB_KIND_SYSTEM: only on the cradle or a charger */
+#define RF_BLOB_CLOSED             0x0A  /* RF_BLOB_KIND_PICTURE: the user closed the picture, send no more of them */
 /* RF_BLOB_KIND_SYSTEM, payload[2] of RF_BLOB_INSTALL_FAILED: the exit status of the bundle's
  * install.sh (build/kernel6_remote/system_install.sh) */
 #define RF_SYS_ERR_BUNDLE          0x01  /* a file is missing or damaged */
@@ -841,6 +861,15 @@ static inline void rf_put_contig(uint8_t *payload, uint32_t c) { /* a data ACK *
     payload[3] = (uint8_t)(c >> 8);
     payload[5] = (uint8_t)(c >> 16);
 }
+/* The ACK of a windowed data frame has 4 bits of a chunk number where others have the number of the frame
+ * they answer: with this mark a Hub does not take a late one for the answer to its START or END. The START
+ * was then refused or not there yet, and the remote dropped every chunk of the blob until the Hub gave up.
+ * payload[14]: the data bytes of the chunks it counts (0 from older remotes). */
+static inline void rf_mark_data_ack(uint8_t *payload, uint16_t chunk_bytes) {
+    payload[13] = 0xDA;
+    payload[14] = (uint8_t)chunk_bytes;
+}
+static inline bool rf_is_data_ack(const uint8_t *payload) { return payload[13] == 0xDA; }
 static inline uint32_t rf_get_contig(const uint8_t *payload) {
     return (uint32_t)payload[2] | (uint32_t)payload[3] << 8 | (uint32_t)payload[5] << 16;
 }
@@ -851,6 +880,22 @@ static inline void rf_put_resume(uint8_t *payload, uint32_t c) { /* the ACK of a
 }
 static inline uint32_t rf_get_resume(const uint8_t *payload) {
     return (uint32_t)payload[6] | (uint32_t)payload[7] << 8 | (uint32_t)payload[8] << 16;
+}
+
+static inline void rf_large_unmix(uint8_t *data, size_t len) {
+    uint8_t x = 0x5A;
+    for (size_t i = 0; i < len; i++, x = (uint8_t)(x * 109u + 89u)) data[i] ^= x;
+}
+
+/* A START ACK's offer of large frames, with the chunk to resume from in those */
+static inline void rf_put_large_resume(uint8_t *payload, uint32_t c) {
+    payload[9] = RF_LARGE_DATA_BYTES;
+    payload[10] = (uint8_t)c;
+    payload[11] = (uint8_t)(c >> 8);
+    payload[12] = (uint8_t)(c >> 16);
+}
+static inline uint32_t rf_get_large_resume(const uint8_t *payload) {
+    return (uint32_t)payload[10] | (uint32_t)payload[11] << 8 | (uint32_t)payload[12] << 16;
 }
 
 static inline void rf_build_ack(rf_frame_t *f, uint8_t dev_slot, uint8_t acked_seq, uint8_t status) {

@@ -780,11 +780,13 @@ int http_api_remotes_handle(int client_fd, const char *method, const char *clean
 
     /* hub_rf's internal routes of the activity keys and favorites: hub_rf runs the key and hands
      * the device command back unsent, for hub_daemon to send (hub_cmd.c); and the Home Assistant
-     * bridge's and its devices' states, which only hub_daemon tells hub_rf (ha_bridge_daemon.c).
-     * Not passed on. */
+     * bridge's and its devices' states, which only hub_daemon tells hub_rf (ha_bridge_daemon.c);
+     * and a picture for a remote's screen, which only a program on this system can put in place
+     * (docs/REMOTE.md). Not passed on. */
     if (strcmp(clean_path, "/api/rf/key-run") == 0 || strcmp(clean_path, "/api/rf/key-list") == 0 ||
         strcmp(clean_path, "/api/rf/favorite-list") == 0 || strcmp(clean_path, "/api/rf/ha-bridge") == 0 ||
-        strcmp(clean_path, "/api/rf/ha-state") == 0 || strcmp(clean_path, "/api/rf/ha-icons") == 0) {
+        strcmp(clean_path, "/api/rf/ha-state") == 0 || strcmp(clean_path, "/api/rf/ha-icons") == 0 ||
+        strcmp(clean_path, "/api/rf/picture") == 0) {
         send_json_error(client_fd, 404, "Not found");
         close(client_fd);
         return 1;

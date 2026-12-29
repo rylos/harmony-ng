@@ -1,5 +1,6 @@
 #include "remote_ir.h"
 #include "remote_ui.h"
+#include "remote_picture.h"
 #include "remote_fb.h"
 #include "remote_config.h"
 #include "remote_rf.h"
@@ -226,7 +227,7 @@ void ui_draw_hold_feedback(int x, int y, int w, int h, unsigned pulse) {
 static bool page_covered(void) {
     return g_menu_open || ui_help_active() || ui_sleep_active() || g_link_panel_open || g_key_hint_pending ||
            g_charging_page_until_ms || g_is_syncing_config || g_is_switching_activity || g_is_ota_updating ||
-           ui_apps_active() || remote_plugin_app_foreground();
+           ui_apps_active() || remote_plugin_app_foreground() || remote_picture_active();
 }
 
 void screen_btn_touch_down(int x, int y, uint64_t now_ms) {

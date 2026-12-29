@@ -1,5 +1,6 @@
 #include "remote_ui.h"
 #include "remote_plugin_app.h"
+#include "remote_picture.h"
 #include "remote_config.h"
 #include "remote_fb.h"
 #include "remote_status_glyphs.h"
@@ -1333,6 +1334,8 @@ void render_adjacent_page(ui_view_t page) {
  * takes these */
 __attribute__((weak)) bool remote_plugin_app_foreground(void) { return false; }
 __attribute__((weak)) void remote_plugin_app_draw(void) {}
+__attribute__((weak)) bool remote_picture_active(void) { return false; }
+__attribute__((weak)) void remote_picture_draw(void) {}
 __attribute__((weak)) bool ui_apps_active(void) { return false; }
 __attribute__((weak)) void render_apps(void) {}
 __attribute__((weak)) int remote_plugin_app_count(void) { return 0; }
@@ -1365,6 +1368,8 @@ void render_frame(void) {
         render_sync_overlay();
     } else if (g_is_switching_activity) {
         render_switching_view();
+    } else if (remote_picture_active()) {
+        remote_picture_draw(); /* a camera picture from the Hub, over everything */
     } else if (ui_charging_page_active()) {
         render_charging_page(); /* full screen: nothing under it is drawn */
     } else if (remote_plugin_app_foreground()) {
@@ -1425,7 +1430,8 @@ void render_frame(void) {
     uint16_t held_code = 0;
     uint64_t held_ms = 0;
     unsigned held_ticks = 0;
-    if (remote_held_key_info(&held_code, &held_ms, &held_ticks) && held_ms >= 200) {
+    if (!remote_picture_active() && !remote_plugin_app_foreground() &&
+        remote_held_key_info(&held_code, &held_ms, &held_ticks) && held_ms >= 200) {
         const char *raw = rf_short_button_name(held_code);
         char label[32] = {0};
         size_t o = 0;
@@ -1461,6 +1467,7 @@ static const char *screen_name(void) {
     if (g_is_ota_updating) return "ota";
     if (g_is_syncing_config) return "sync";
     if (g_is_switching_activity) return "switching";
+    if (remote_picture_active()) return "picture";
     if (ui_charging_page_active()) return "charging";
     if (g_menu_open) return "menu";
     if (ui_help_active()) return "help";

@@ -195,7 +195,8 @@ static void handle_rf_frame_body(const rf_frame_t *f) {
             }
             /* Counts the key frames that did not arrive (rf_proto.h RF_KEY_COUNTER_OFF);
              * suppress duplicate execution when the remote retries an unacknowledged key frame. */
-            if (!rf_key_note_event_dedup(slot, f->payload[RF_KEY_COUNTER_OFF], key_code, state, name)) {
+            if (!rf_key_note_event_dedup(slot, f->payload[RF_KEY_COUNTER_OFF], key_code, state, name) &&
+                !rf_picture_key(slot, name, action)) {
                 enqueue_remote_button(slot, name, action, dev_id);
             }
             if (!is_ota_busy()) {

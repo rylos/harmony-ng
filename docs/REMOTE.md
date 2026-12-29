@@ -570,6 +570,29 @@ learning at all. Until that is found, a remote offers learning (and reports
 and polarity without a new build. A capture with no samples for 1 s ends with "The infrared
 receiver gives no signal".
 
+## Pictures and Video from the Hub
+A program on the Hub's system, such as the video source of harmony-ng-linux, can show pictures full
+screen on a remote with a screen (Linux 6.18):
+- It writes one or more whole pictures of an MPEG-1 video without B pictures, or one JPEG, to
+  `/tmp/rf_picture.jpg` (at most 64 KB, one file for all remotes; at most 240x320 pixels, and an even
+  width and height for video), then calls `POST http://127.0.0.1:8092/api/rf/picture?slot=N&keys=Name,Name`.
+- The answer comes when the remote has the picture and has decoded the one before it, so a source
+  that waits for it runs at the pace of the radio: `{"ok":true,"closed":false,"error":""}`. `409`: not
+  shown, with `"closed":true` when the user closed the view (stop, or wait 5 s without a request), or
+  with the reason in `error` (another picture or a config push runs, the remote does not answer, the
+  picture before was damaged). `400`: no such remote, one without a screen, or a `keys` list of 399
+  characters or more.
+- `keys` (optional) names the remote's keys that the source takes, such as `Select,DirectionUp`. They
+  come as datagrams `<slot> <name> press` and `<slot> <name> release` on the Unix socket
+  `/tmp/rf_picture_keys.sock`, which the source makes. This ends 5 s after the last picture. The other
+  keys work the activity as always, and so do these when nobody reads the socket.
+
+The port is only open on the system itself, and the web server's port (8089) does not pass the route on.
+
+Back or a touch closes the view, and it closes by itself 15 s after the last picture. While pictures
+come, the screen stays on and the remote does not sleep, also on battery. A menu or a page behind
+the picture gets no keys and no touches.
+
 ## Hub-to-Remote Settings Configuration & Sync
 
 Settings on the remote can be inspected and updated remotely from the Harmony Hub via REST API and over-the-air RF frames.

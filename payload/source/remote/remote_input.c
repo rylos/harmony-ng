@@ -1,3 +1,4 @@
+#include "remote_picture.h"
 #include "remote_input.h"
 #include "remote_plugin_app.h"
 #include "remote_fb.h"
@@ -738,6 +739,7 @@ void handle_navigation_key(int code, int value) {
         ui_help_close();
         ui_sleep_close();
         ui_apps_close();
+        remote_picture_close();
         remote_plugin_app_leave();
     }
     if (code == 364 && value == 0) {

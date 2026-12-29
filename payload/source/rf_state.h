@@ -266,6 +266,16 @@ int rf_nav_keys_apply_legacy(int slot); /* /data/harmony */
 int rf_migrate_physical_nav_in(const char *harmony_dir);
 int rf_migrate_physical_nav(void); /* /data/harmony */
 
+/* The keys that a picture's source takes (POST /api/rf/picture?keys=Name,Name), such as the controller
+ * of a game console: "SLOT NAME press" and "SLOT NAME release" as datagrams on this socket while the
+ * pictures come. The other keys, and all of them when nobody reads the socket, act as always. */
+#define RF_PICTURE_KEYS_SOCK "/tmp/rf_picture_keys.sock"
+#define RF_PICTURE_KEYS_MS   5000 /* after the last picture */
+#define RF_PICTURE_KEYS_MAX  400
+extern const char *g_rf_picture_keys_sock; /* tests use their own */
+void rf_picture_keys_set(uint8_t slot, const char *names); /* NULL or "": none */
+int rf_picture_key(uint8_t slot, const char *name, const char *action); /* 1: taken */
+
 /* The last battery report per slot, kept in RAM across hub_rf and hub_daemon restarts
  * (<dir>/hub_rf_battery_slot<N>.json, dir /tmp; never on flash): a restart shows the last value
  * with "restored": true until the remote reports again, instead of a 0 % placeholder. A reboot
