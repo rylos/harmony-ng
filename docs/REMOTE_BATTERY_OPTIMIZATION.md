@@ -63,7 +63,7 @@ The ST LIS3DH 3-axis accelerometer provides lift-to-wake functionality. In `remo
 1. **Light Standby** (screen off, before the suspend):
    - Configures LIS3DH INT1 threshold (`int1_threshold=10`, `int1_duration=3`) at start.
    - Motion assertions route directly to Linux GPIO IRQ 108 (`/dev/input/event1`).
-   - Main event thread `select()` multiplexes `/dev/input/event1` with physical buttons whenever the screen is off, Tilt / Pickup Wake is on and the remote is off the cradle.
+   - Main event thread `select()` multiplexes `/dev/input/event1` with physical buttons whenever the screen is off, Tilt / Pickup Wake is on and the remote is neither on the cradle nor on a wall charger.
    - **Zero I2C bus transactions** while stationary (eliminates 18,000 I2C reads/hour, saving ~4.0 mA).
    - Wake on pickup when acceleration exceeds the threshold. Motion in the first 2 s after the blank is ignored: it is the remote being put down.
 2. **Deep Standby** (suspend to RAM, on battery):
@@ -87,7 +87,7 @@ The remote's UI and input dispatch thread runs an event-driven `select()` loop m
 
 | Standby State | Duration | Wake Triggers | Active Sensors |
 | :--- | :--- | :--- | :--- |
-| **Docked / Charging** | Unlimited | • **Dock Connect / Disconnect** (cradle ↔ battery transition)<br>• **Any Physical Button**<br>• **A touch or a capacitive key** (when enabled)<br>• **The Hub** over RF | TPS6507x PMIC (AC powered, no battery drain); motion is not watched while powered |
+| **Docked / Charging** | Unlimited | • **Dock Connect / Disconnect** (cradle ↔ battery transition)<br>• **Any Physical Button**<br>• **A touch or a capacitive key** (when enabled)<br>• **The Hub** over RF | TPS6507x PMIC (AC powered, no battery drain); motion is not watched on the cradle or a wall charger, but is on a computer's USB port |
 | **Light Standby** | From the blank until deep standby starts | • **Motion / Pickup** (LIS3DH INT1 hardware IRQ), after the first 2 s<br>• **Any Physical Button**<br>• **A touch or a capacitive key** (when enabled)<br>• **The Hub** over RF | LIS3DH INT1 (Hardware IRQ only, 0 I2C reads) |
 | **Deep Standby** | Suspend to RAM on battery (at once by default) | • **Any Physical Button** (Power, Activities, Devices, OK, Vol, etc.)<br>• **Motion / Pickup** (when Tilt / Pickup Wake is on)<br>• **Placing on Dock** (cradle connect)<br>• **The hourly MSP430 alarm** (reports, then suspends again) | LIS3DH at 25 Hz with Tilt / Pickup Wake on (hardware IRQ only) |
 
