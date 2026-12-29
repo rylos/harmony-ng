@@ -5,6 +5,7 @@
 #include "atomic_file.h"
 #include "http_util.h"
 #include "config_store.h"
+#include "cmd_control.h"
 #include "cmd_range.h"
 #include "cmd_ir_alt.h"
 #include "config_sanitize.h"
@@ -255,6 +256,9 @@ typedef struct {
     int runnable; /* built for this Hub, and its program is there */
 } plugin_meta_t;
 static plugin_meta_t s_meta[MAX_PLUGIN_META];
+/* the sliders and selects of the plugin in the same slot of s_meta (cmd_controls_of_manifest()),
+ * NULL for a plugin without any */
+static cJSON *s_meta_controls[MAX_PLUGIN_META];
 static int s_meta_ready = 0;
 static pthread_mutex_t s_meta_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -755,9 +759,11 @@ static int read_manifest_launch(const char *plug_dir, char *entry_out, size_t en
 static const char *manifest_platform(const cJSON *m);
 static int platform_ok(const char *p);
 
-/* What the cache holds for an installed plugin, from its folder; -1 without a readable manifest */
-static int meta_read_disk(const char *id, plugin_meta_t *m) {
+/* What the cache holds for an installed plugin, from its folder; -1 without a readable manifest.
+ * controls: its sliders and selects too, which the caller deletes, or NULL */
+static int meta_read_disk(const char *id, plugin_meta_t *m, cJSON **controls) {
     memset(m, 0, sizeof(*m));
+    if (controls) *controls = NULL;
     if (!is_safe_plugin_id(id)) return -1;
     cJSON *root = installed_manifest(id);
     if (!root) return -1;
@@ -770,19 +776,21 @@ static int meta_read_disk(const char *id, plugin_meta_t *m) {
         m->on_demand = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "on_demand")) ? 1 : 0;
         m->runnable = platform_ok(manifest_platform(root)) && access(exe, X_OK) == 0;
     }
+    if (controls) *controls = cmd_controls_of_manifest(root, id);
     cJSON_Delete(root);
     return 0;
 }
 
 static int is_plugin_on_demand_disk(const char *plugin_id) {
     plugin_meta_t m;
-    return meta_read_disk(plugin_id, &m) == 0 && m.on_demand;
+    return meta_read_disk(plugin_id, &m, NULL) == 0 && m.on_demand;
 }
 
 /* Reads an installed plugin into the cache, after every change of its folder */
 static void meta_load(const char *id) {
     plugin_meta_t m;
-    if (meta_read_disk(id, &m) != 0) return;
+    cJSON *controls = NULL;
+    if (meta_read_disk(id, &m, &controls) != 0) return;
     pthread_mutex_lock(&s_meta_lock);
     int slot = -1;
     for (int i = 0; i < MAX_PLUGIN_META; i++) {
@@ -793,9 +801,16 @@ static void meta_load(const char *id) {
         if (!s_meta[i].id[0] && slot < 0) slot = i;
     }
     int full = slot < 0 && s_meta_ready;
-    if (slot >= 0) s_meta[slot] = m;
-    else s_meta_ready = 0; /* what is not in the cache is read from its folder */
+    if (slot >= 0) {
+        cJSON *old = s_meta_controls[slot];
+        s_meta[slot] = m;
+        s_meta_controls[slot] = controls;
+        controls = old;
+    } else {
+        s_meta_ready = 0; /* what is not in the cache is read from its folder */
+    }
     pthread_mutex_unlock(&s_meta_lock);
+    cJSON_Delete(controls);
     if (full) printf("[!] More than %d plugins: the manifests of the others are read at each use\n", MAX_PLUGIN_META);
 }
 
@@ -804,6 +819,8 @@ static void meta_remove(const char *id) {
     for (int i = 0; i < MAX_PLUGIN_META; i++) {
         if (strcmp(s_meta[i].id, id) == 0) {
             memset(&s_meta[i], 0, sizeof(s_meta[i]));
+            cJSON_Delete(s_meta_controls[i]);
+            s_meta_controls[i] = NULL;
             break;
         }
     }
@@ -813,6 +830,10 @@ static void meta_remove(const char *id) {
 static void meta_refresh_all(void) {
     pthread_mutex_lock(&s_meta_lock);
     memset(s_meta, 0, sizeof(s_meta));
+    for (int i = 0; i < MAX_PLUGIN_META; i++) {
+        cJSON_Delete(s_meta_controls[i]);
+        s_meta_controls[i] = NULL;
+    }
     s_meta_ready = 1;
     pthread_mutex_unlock(&s_meta_lock);
 
@@ -837,7 +858,69 @@ static int meta_get(const char *id, plugin_meta_t *m) {
         found = 1;
     }
     pthread_mutex_unlock(&s_meta_lock);
-    return found || (!ready && meta_read_disk(id, m) == 0);
+    return found || (!ready && meta_read_disk(id, m, NULL) == 0);
+}
+
+/* Checks value against the control with this keyCode, or says that there is none */
+static cmd_value_result_t controls_take(const cJSON *controls, const char *key_code, const cJSON *value, int at_save,
+                                        cmd_control_value_t *out) {
+    cmd_control_t control;
+    const cJSON *entry = cmd_controls_find(controls, key_code);
+    if (!entry || cmd_control_read(entry, &control) != NULL) return CMD_VALUE_PLAIN;
+    return cmd_control_take(&control, value, at_save, out);
+}
+
+cmd_value_result_t plugin_mgr_control_value(const char *plugin_id, const char *key_code, const cJSON *value,
+                                            int at_save, cmd_control_value_t *out) {
+    cmd_value_result_t result = CMD_VALUE_NOT_INSTALLED;
+    memset(out, 0, sizeof(*out));
+    if (!plugin_id || !key_code || !is_safe_plugin_id(plugin_id)) return result;
+    int found = 0;
+    pthread_mutex_lock(&s_meta_lock);
+    int ready = s_meta_ready;
+    for (int i = 0; i < MAX_PLUGIN_META && !found; i++) {
+        if (strcmp(s_meta[i].id, plugin_id) != 0) continue;
+        result = controls_take(s_meta_controls[i], key_code, value, at_save, out);
+        found = 1;
+    }
+    pthread_mutex_unlock(&s_meta_lock);
+    if (found || ready) return result;
+
+    /* more plugins than the cache holds */
+    plugin_meta_t m;
+    cJSON *controls = NULL;
+    if (meta_read_disk(plugin_id, &m, &controls) == 0) result = controls_take(controls, key_code, value, at_save, out);
+    cJSON_Delete(controls);
+    return result;
+}
+
+/* A copy of the control with this keyCode without the keyCode, NULL when there is none */
+static cJSON *controls_copy_fields(const cJSON *controls, const char *key_code) {
+    const cJSON *entry = cmd_controls_find(controls, key_code);
+    cJSON *fields = entry ? cJSON_Duplicate(entry, 1) : NULL;
+    cJSON_DeleteItemFromObjectCaseSensitive(fields, "keyCode");
+    return fields;
+}
+
+cJSON *plugin_mgr_control_fields(const char *plugin_id, const char *key_code) {
+    if (!plugin_id || !key_code || !is_safe_plugin_id(plugin_id)) return NULL;
+    cJSON *fields = NULL;
+    pthread_mutex_lock(&s_meta_lock);
+    int ready = s_meta_ready;
+    for (int i = 0; i < MAX_PLUGIN_META; i++) {
+        if (strcmp(s_meta[i].id, plugin_id) != 0) continue;
+        fields = controls_copy_fields(s_meta_controls[i], key_code);
+        break;
+    }
+    pthread_mutex_unlock(&s_meta_lock);
+    if (fields || ready) return fields;
+
+    /* more plugins than the cache holds */
+    plugin_meta_t m;
+    cJSON *controls = NULL;
+    if (meta_read_disk(plugin_id, &m, &controls) == 0) fields = controls_copy_fields(controls, key_code);
+    cJSON_Delete(controls);
+    return fields;
 }
 
 int plugin_mgr_is_on_demand(const char *plugin_id) {
@@ -2773,8 +2856,16 @@ static int validate_manifest(const cJSON *m, const char *src_dir, char *err_msg,
         const cJSON *dc = dd ? cJSON_GetObjectItemCaseSensitive(dd, cmd_keys[i]) : NULL;
         const cJSON *c = NULL;
         cJSON_ArrayForEach(c, (cJSON_IsArray(dc) ? dc : NULL)) {
+            const char *why = cmd_control_check_entry(dd, j_id->valuestring, c);
+            if (why) {
+                const char *name = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(c, "name"));
+                if (err_msg) snprintf(err_msg, err_msg_sz, "Command '%.40s' in %s: %s", name ? name : "", cmd_keys[i], why);
+                return -1;
+            }
+            /* the range of a slider has its own rules, checked above */
+            int is_control = cmd_control_field(c, "kind") != NULL;
             const cJSON *r = cJSON_GetObjectItemCaseSensitive(c, "range");
-            if (r && !cmd_range_valid(r)) {
+            if (r && !is_control && !cmd_range_valid(r)) {
                 if (err_msg) snprintf(err_msg, err_msg_sz, "An entry in %s has a range that must be [min, max] (integers, min <= max)", cmd_keys[i]);
                 return -1;
             }

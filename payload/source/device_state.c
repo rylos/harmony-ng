@@ -78,7 +78,8 @@ enum {
     DS_F_INPUT = 1, DS_F_VOLUME = 2, DS_F_MUTED = 4, DS_F_PLAYING = 8, DS_F_APP = 16, DS_F_LEVEL = 32,
     DS_F_TITLE = 64, DS_F_ARTIST = 128, DS_F_ALBUM = 256, DS_F_ELAPSED = 512, DS_F_DURATION = 1024,
     DS_F_COLOR_TEMP = 2048, DS_F_HUE = 4096, DS_F_MODE = 8192, DS_F_FAN_MODE = 16384, DS_F_TEMPERATURE = 32768,
-    DS_F_VOLUME_TEXT = 65536, DS_F_SOUND_MODE = 131072, DS_F_SIGNAL = 262144
+    DS_F_VOLUME_TEXT = 65536, DS_F_SOUND_MODE = 131072, DS_F_SIGNAL = 262144,
+    DS_F_ASSUMED = 524288 /* no field: the values are what a plugin last sent, never confirmed (rule 2) */
 };
 /* What changed an entry since its last event: the Hub or another source, or only its plugin's own report */
 enum { DS_DIRTY = 1, DS_DIRTY_OWN = 2 };
@@ -676,6 +677,7 @@ static void ds_set_reported(ds_entry_t *e, int available, int power, const ds_fi
     int had_el = (e->rep.set & DS_F_ELAPSED) != 0;
     int has_el = (f->set & DS_F_ELAPSED) != 0;
     ds_set(e, available, power, now);
+    if ((e->rep.set ^ f->set) & DS_F_ASSUMED) g_cmd_dirty = 1; /* hub_rf gets no assumed command states */
     if (input_changed) {
         e->since_ms = now;
         e->since_wall = 0;
@@ -1048,6 +1050,19 @@ static const char *parse_entry_values(const cJSON *it, ds_rep_entry_t *re) {
     return NULL;
 }
 
+/* "assumed" of a plugin's entry (13.4 rule 2): what the plugin last sent to a device that never confirms
+ * anything. The activity engine goes by power and input (rule 8), so neither is kept. NULL, or why the
+ * entry is rejected */
+static const char *parse_entry_assumed(const cJSON *it, ds_rep_entry_t *re) {
+    const cJSON *assumed = cJSON_GetObjectItemCaseSensitive(it, "assumed");
+    if (!assumed || cJSON_IsFalse(assumed)) return NULL;
+    if (!cJSON_IsTrue(assumed)) return "assumed must be true or false";
+    re->power = DS_P_UNKNOWN;
+    re->f.input[0] = '\0';
+    re->f.set = (re->f.set & ~(unsigned)DS_F_INPUT) | DS_F_ASSUMED;
+    return NULL;
+}
+
 /* The whole-report checks that need nothing but the object (13.4): 0, or 400 with the reason */
 static int ds_parse_report(const cJSON *obj, int sender, ds_report_t *r, char *err, size_t err_sz) {
     if (!cJSON_IsObject(obj)) {
@@ -1105,6 +1120,7 @@ static int ds_parse_report(const cJSON *obj, int sender, ds_report_t *r, char *e
         memset(re, 0, sizeof(*re));
         snprintf(re->device, sizeof(re->device), "%s", dev);
         re->error = parse_entry_values(it, re);
+        if (!re->error && sender == DEVICE_STATE_SENDER_PLUGIN) re->error = parse_entry_assumed(it, re);
     }
     return 0;
 }
@@ -1354,6 +1370,7 @@ static cJSON *entry_json(ds_entry_t *e, long long now, long long wall_ms) {
     /* neither measured source knows the input; a reporter may (13.4) */
     if (reported && (e->rep.set & DS_F_INPUT)) cJSON_AddStringToObject(o, "input", e->rep.input);
     else cJSON_AddNullToObject(o, "input");
+    if (reported && (e->rep.set & DS_F_ASSUMED)) cJSON_AddTrueToObject(o, "assumed");
     if (reported) {
         /* the display fields: always all sixteen for a reported source, null when not reported */
         const ds_fields_t *f = &e->rep;
@@ -1518,7 +1535,7 @@ static char *ds_cmd_file_text_locked(void) {
     buf[0] = '\0';
     for (int i = 0; i < g_n; i++) {
         const ds_entry_t *e = &g_ent[i];
-        if (!e->cmds) continue;
+        if (!e->cmds || (e->rep.set & DS_F_ASSUMED)) continue; /* the remotes cannot mark them yet */
         for (int k = 0; k < e->cmds->n; k++) {
             const ds_cmd_t *c = &e->cmds->c[k];
             int code = c->power == DS_P_ON ? 2 : c->power == DS_P_OFF ? 1 : 0;
@@ -1595,6 +1612,7 @@ static cJSON *ds_audio_locked(void) {
         const ds_entry_t *e = &g_ent[i];
         const ds_fields_t *f = &e->rep;
         if ((e->source != STATE_SRC_HA && e->source != STATE_SRC_PLUGIN) || !e->available || e->power == DS_P_OFF) continue;
+        if (f->set & DS_F_ASSUMED) continue; /* the remotes cannot mark it as assumed yet */
         if (!(f->set & (DS_F_VOLUME | DS_F_MUTED | DS_F_VOLUME_TEXT | DS_F_SOUND_MODE | DS_F_SIGNAL))) continue;
         cJSON *o = cJSON_CreateObject();
         if (!o) break;

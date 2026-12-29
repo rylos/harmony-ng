@@ -848,9 +848,11 @@ static int credential_while_off(const char *req, const struct user_account *user
 
 /* The request check; out_cred (when not NULL) gets what the role was given for, in the form
  * http_auth_credential_role() checks again: "L" loopback, "A" authentication off, "S<session
- * token>", "P<SHA-256 of the access token>", "B<ha1>:<account>" for a Basic password. */
+ * token>", "P<SHA-256 of the access token>", "B<ha1>:<account>" for a Basic password. With
+ * ws_upgrade a valid credential is kept also while authentication is off (credential_while_off());
+ * the role is an admin's then, whatever the account's. */
 static enum http_role check_request(const char *req, const char *client_ip, char *out_user, size_t out_user_len,
-                                    char *out_cred, size_t out_cred_len) {
+                                    char *out_cred, size_t out_cred_len, int ws_upgrade) {
     if (out_user && out_user_len > 0) out_user[0] = '\0';
     if (out_cred && out_cred_len > 0) out_cred[0] = '\0';
 
@@ -873,7 +875,7 @@ static enum http_role check_request(const char *req, const char *client_ip, char
              * keeps that credential, so the socket follows it once authentication is on again
              * (the token's own role then). A session (made while authentication is off needs no
              * password) and no credential stay "A", which ends at the switch. */
-            if (!credential_while_off(req, users, count, out_cred, out_cred_len))
+            if (!ws_upgrade || !credential_while_off(req, users, count, out_cred, out_cred_len))
                 snprintf(out_cred, out_cred_len, "A");
         }
         return ROLE_ADMIN;
@@ -954,7 +956,7 @@ static enum http_role check_request(const char *req, const char *client_ip, char
 enum http_role http_auth_check_request(const char *req, const char *client_ip,
                                        const char *method, char *out_user, size_t out_user_len) {
     (void)method;
-    return check_request(req, client_ip, out_user, out_user_len, NULL, 0);
+    return check_request(req, client_ip, out_user, out_user_len, NULL, 0, 0);
 }
 
 int http_auth_request_is_account(const char *req, const char *client_ip) {
@@ -963,7 +965,7 @@ int http_auth_request_is_account(const char *req, const char *client_ip) {
     if (!req) return 0;
     /* no role or a user's (sign-in turned on since the request's role was given: while it is off
      * every request is an admin's), "A" (sign-in off) and "P" (an access token) are no admin account */
-    if (check_request(req, client_ip, user, sizeof(user), cred, sizeof(cred)) != ROLE_ADMIN) return 0;
+    if (check_request(req, client_ip, user, sizeof(user), cred, sizeof(cred), 0) != ROLE_ADMIN) return 0;
     return cred[0] == 'S' || cred[0] == 'B' || cred[0] == 'L';
 }
 
@@ -1032,7 +1034,7 @@ enum http_role http_auth_check_ws_upgrade(const char *req, const char *client_ip
     if (out_cred && out_cred_len > 0) out_cred[0] = '\0';
     if (!req) return ROLE_NONE;
     if (strcasestr(req, "Authorization:")) {
-        return check_request(req, client_ip, out_user, out_user_len, out_cred, out_cred_len);
+        return check_request(req, client_ip, out_user, out_user_len, out_cred, out_cred_len, 1);
     }
     /* token in the query string of the request line only (never read it from a body) */
     const char *line_end = strpbrk(req, "\r\n");
@@ -1055,7 +1057,7 @@ enum http_role http_auth_check_ws_upgrade(const char *req, const char *client_ip
     char synth[256];
     snprintf(synth, sizeof(synth), "GET /ws HTTP/1.1\r\nAuthorization: Bearer %s\r\n\r\n", token);
     enum http_role role = check_request(token[0] ? synth : "GET /ws HTTP/1.1\r\n\r\n", client_ip, out_user,
-                                        out_user_len, out_cred, out_cred_len);
+                                        out_user_len, out_cred, out_cred_len, 1);
     http_auth_wipe(token, sizeof(token));
     http_auth_wipe(synth, sizeof(synth));
     return role;

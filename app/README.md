@@ -85,6 +85,7 @@ hng release verify --channel beta [--platform v4-time64] [--source <mirror>]
 hng fastboot devices
 hng fastboot getvar version-bootloader
 hng fastboot --udp 192.168.1.50 oem-run printenv hubskin
+hng fastboot --udp 192.168.1.50 auth
 hng fastboot flash kernel harmony-hub-flash.uImage
 hng fastboot continue
 ```
@@ -97,7 +98,9 @@ U-Boot-NG asks for, on macOS nothing), and with `--udp <address>` over UDP port
 that answer a broadcast query on the local network. `getvar`, `oem-run` (a
 U-Boot command line, whose output shows on the serial console only), `stage`,
 `flash kernel|root`, `reboot [--bootloader]` and `continue` are the commands of
-Google's `fastboot` tool that U-Boot-NG uses.
+Google's `fastboot` tool that U-Boot-NG uses. `auth` reads the password of a Hub
+on the network from standard input (`hub_util fastboot-password` sets it) and
+sends `oem auth`; it holds for this computer until the Hub leaves fastboot.
 
 `hng hub discover` lists the Harmony-NG Hubs that answer on the local network
 over mDNS (`_harmony-ng._tcp`, `docs/API.md` 1.11): name, unit id, addresses,

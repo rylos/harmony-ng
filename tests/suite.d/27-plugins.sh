@@ -1,6 +1,8 @@
 # Plugins: BLE advertising payload, plugin manager (install checks, manifest validation, lifecycle) and
 # device save over the API, IR alternative of a plugin command
 build_test -Wall -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_ble_adv_payload" "$SCRIPT_DIR/test_ble_adv_payload.c" && "$BUILD_DIR/test_ble_adv_payload"
+# the sliders and selects of a manifest: refused entries, the step a value is moved to
+build_test -Wall -Wextra -O2 -I"$REPO_ROOT/payload/source" -o "$BUILD_DIR/test_cmd_control" "$SCRIPT_DIR/test_cmd_control.c" "$REPO_ROOT/payload/source/cJSON.c" -lm && "$BUILD_DIR/test_cmd_control"
 # plugin sockets in a short folder of this checkout (a socket path has 108 bytes); a 3 s
 # SIGTERM grace keeps the test short
 PLUGIN_TEST_RUN="/tmp/hhp-$(printf '%s' "$BUILD_DIR" | sha1sum | cut -c1-8)-t"
@@ -14,6 +16,8 @@ python3 "$SCRIPT_DIR/test_plugin_device_save.py"
 python3 "$SCRIPT_DIR/test_plugin_pair_listen.py"
 python3 "$SCRIPT_DIR/test_plugin_hub_name.py"
 python3 "$SCRIPT_DIR/test_plugin_datagrams.py"
+# sliders and selects of a plugin device: what the plugin receives, what is refused, what a save keeps
+python3 "$SCRIPT_DIR/test_plugin_controls.py"
 # the events a manifest names reach the plugin (command_sent, device_state, activity_state, config_changed), the links between devices
 python3 "$SCRIPT_DIR/test_plugin_events.py"
 # their sender: the longest event, a burst to a plugin that reads, one that does not read

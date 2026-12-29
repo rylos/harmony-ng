@@ -166,7 +166,7 @@ describe('BindingEditor: a Home Assistant value (docs/API.md 12.4)', () => {
     const onapply = open(binding, vi.fn(), ['Lights']);
     await userEvent.type(screen.getByRole('spinbutton', { name: 'Value (%)' }), '60');
     await pickCommand(document.body, 'Input', {
-      field: 'Feedback command when turned on (optional)',
+      field: 'Command sent when turned on (optional)',
     });
     expect(screen.getByRole('combobox', { name: 'Value' })).toHaveValue('');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));

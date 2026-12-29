@@ -165,7 +165,7 @@ describe('CommandField', () => {
     const onnone = vi.fn();
     field({ onnone });
     await userEvent.click(trigger());
-    await userEvent.click(screen.getByRole('option', { name: 'Unmapped (do nothing)' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Not mapped (does nothing)' }));
     expect(onnone).toHaveBeenCalledOnce();
   });
 

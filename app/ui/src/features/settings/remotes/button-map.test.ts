@@ -413,7 +413,7 @@ describe('button-map', () => {
   });
 
   it('sums up a binding with its long and double press', () => {
-    expect(summarizeBinding(undefined, names)).toBe('Unmapped');
+    expect(summarizeBinding(undefined, names)).toBe('Not mapped');
     expect(
       summarizeBinding(
         {

@@ -102,9 +102,11 @@ the running card; text on primary, on primary container and on the power contain
 5.8:1; `--live`, `--warning` and `--error` as text on a card are above 5:1. `--outline` on
 canvas is 4.1:1 (dark) and 4.5:1 (light), enough for borders, not used for text.
 
-Targets: at least 4.5:1 for text, 3:1 for borders and marks. A theme imported from a file is checked
-against them before it is applied, on the pairs the app draws (`theme-contrast.ts`, which Dark and
-Light pass). Below a target the app names the parts that are hard to read, and the user decides.
+Targets: at least 4.5:1 for text, 3:1 for borders and marks. A theme imported from a file, or a
+plugin's theme picked in the list, is checked against them before it is applied, on the pairs the app
+draws (`theme-contrast.ts`, which Dark and Light pass). Below a target the app names the parts that
+are hard to read, and the user decides. A theme already chosen is not checked again, neither at
+start-up nor when its plugin is updated.
 
 ### 3.2 Rules
 

@@ -220,7 +220,7 @@ describe('RemoteButtonsScreen', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Companion' }));
     expect(router.leavePending).toBe(true);
     router.cancelLeave();
-    expect(key('Mute')).toHaveAccessibleName('Mute: Unmapped (Unbound)');
+    expect(key('Mute')).toHaveAccessibleName('Mute: Not mapped (Not set)');
   });
 
   it('puts the settings in a tab of their own on a phone, and keeps the key shown', async () => {
@@ -254,7 +254,7 @@ describe('RemoteButtonsScreen', () => {
   });
 
   it.each([
-    ['/api/rf-mapping-save', 'The Hub did not save the key map: Refused'],
+    ['/api/rf-mapping-save', 'The Hub did not save the button map: Refused'],
     ['/api/rf/remote-config', 'The settings were not saved: Refused'],
   ])('keeps only what the Hub refused on %s, and says which', async (refused, message) => {
     const { http, posts, snackbar } = setup({ config: remoteConfigFixture, expanded: true });
@@ -417,7 +417,7 @@ describe('RemoteButtonsScreen', () => {
 
     await userEvent.click(save());
     expect(posts).toEqual([{ path: '/api/rf-mapping-save?slot=1', body: stored }]);
-    expect(snackbar.show).toHaveBeenCalledWith('Remote map saved to Hub.');
+    expect(snackbar.show).toHaveBeenCalledWith('Button map saved on the Hub.');
     await waitFor(() => expect(save()).toBeDisabled());
   });
 
@@ -433,11 +433,11 @@ describe('RemoteButtonsScreen', () => {
       'Nothing (instead of Amp › Mute)',
     );
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-    expect(screen.getByText('Nothing: the inherited binding is not used.')).toBeTruthy();
+    expect(screen.getByText('Nothing: the inherited mapping is not used.')).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit key' }));
     editor = await screen.findByRole('dialog');
-    await userEvent.click(within(editor).getByRole('button', { name: 'Remove the binding' }));
+    await userEvent.click(within(editor).getByRole('button', { name: 'Remove the mapping' }));
     expect(key('Mute')).toHaveAccessibleName('Mute: Amp › Mute (Inherited)');
     // Back to what the Hub stores: nothing to save.
     expect(save()).toBeDisabled();
@@ -477,7 +477,7 @@ describe('RemoteButtonsScreen', () => {
 
     await userEvent.click(key('Light 1'));
     editor = await screen.findByRole('dialog');
-    await userEvent.click(within(editor).getByRole('button', { name: 'Remove the binding' }));
+    await userEvent.click(within(editor).getByRole('button', { name: 'Remove the mapping' }));
     expect(key('Light 1')).toHaveAccessibleName('Light 1: Amp › Mute (Inherited)');
   });
 
@@ -612,9 +612,9 @@ describe('RemoteButtonsScreen', () => {
 
     const reads = http.get.mock.calls.length;
     hub.configChanged = { type: 'config_changed', files: ['remote_map'], seq: 2, ts: 2 };
-    expect(await screen.findByText(/The key map changed on the Hub/)).toBeTruthy();
+    expect(await screen.findByText(/The button map changed on the Hub/)).toBeTruthy();
     expect(http.get.mock.calls.length).toBe(reads);
-    expect(key('Mute')).toHaveAccessibleName('Mute: Unmapped (Unbound)');
+    expect(key('Mute')).toHaveAccessibleName('Mute: Not mapped (Not set)');
 
     await userEvent.click(screen.getByRole('button', { name: 'Revert' }));
     expect(key('Mute')).toHaveAccessibleName('Mute: Amp › Mute (Set here)');
@@ -636,8 +636,8 @@ describe('RemoteButtonsScreen', () => {
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
     release();
 
-    expect(await screen.findByText(/The key map changed on the Hub/)).toBeTruthy();
-    expect(key('Mute')).toHaveAccessibleName('Mute: Unmapped (Unbound)');
+    expect(await screen.findByText(/The button map changed on the Hub/)).toBeTruthy();
+    expect(key('Mute')).toHaveAccessibleName('Mute: Not mapped (Not set)');
     // Reload drops the change made here for the Hub's map.
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
     await waitFor(() => expect(key('Mute')).toHaveAccessibleName('Mute: TV › Mute (Set here)'));
@@ -656,16 +656,16 @@ describe('RemoteButtonsScreen', () => {
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
     release();
 
-    expect(await screen.findByText(/The key map changed on the Hub/)).toBeTruthy();
+    expect(await screen.findByText(/The button map changed on the Hub/)).toBeTruthy();
     expect(screen.queryByText(/Hub unreachable/)).toBeNull();
-    expect(key('Mute')).toHaveAccessibleName('Mute: Unmapped (Unbound)');
+    expect(key('Mute')).toHaveAccessibleName('Mute: Not mapped (Not set)');
     expect(save()).toBeEnabled();
   });
 
   it('keeps setup guidance off an unpaired slot', async () => {
     setup({ slot: '3', map: {} });
     await ready();
-    expect(screen.queryByText(/No buttons assigned/)).toBeNull();
+    expect(screen.queryByText(/No keys mapped/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Copy from' }).closest('.banner')).toBeNull();
     expect(screen.getByRole('button', { name: 'Copy from' })).toBeEnabled();
   });
@@ -673,7 +673,7 @@ describe('RemoteButtonsScreen', () => {
   it('guides a single remote to the editor and keeps manual copy in the toolbar', async () => {
     setup({ map: {}, rfStatus: { ...rfStatusFixture, slots: rfStatusFixture.slots.slice(0, 1) } });
     await ready();
-    await screen.findByText('No buttons assigned. Assign buttons below.');
+    await screen.findByText('No keys mapped. Map them below.');
     expect(screen.getByRole('button', { name: 'Copy from' }).closest('.banner')).toBeNull();
   });
 
@@ -682,7 +682,7 @@ describe('RemoteButtonsScreen', () => {
     await ready();
     await userEvent.click(key('Mute'));
     const editor = await screen.findByRole('dialog');
-    await userEvent.click(within(editor).getByRole('button', { name: 'Remove the binding' }));
+    await userEvent.click(within(editor).getByRole('button', { name: 'Remove the mapping' }));
     expect(save()).toBeEnabled();
     const copy = () => screen.getByRole('button', { name: 'Copy from' });
     expect(copy().closest('.banner')).toBeNull();
@@ -696,16 +696,16 @@ describe('RemoteButtonsScreen', () => {
     );
     await userEvent.click(save());
     expect(copy()).toBeDisabled();
-    expect(screen.queryByText(/No buttons assigned/)).toBeNull();
+    expect(screen.queryByText(/No keys mapped/)).toBeNull();
     finish();
-    await screen.findByText(/No buttons assigned/);
+    await screen.findByText(/No keys mapped/);
     expect(copy().closest('.banner')).toBeTruthy();
   });
 
   it('offers copying on an empty map without writing until the user confirms', async () => {
     const { posts } = setup({ map: { ok: true, mappings: [] } });
     await ready();
-    expect((await screen.findAllByText(/No buttons assigned/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/No keys mapped/)).length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Copy from' }));
     expect(await screen.findByRole('dialog', { name: 'Copy to slot 1' })).toBeTruthy();
     expect(posts).toEqual([]);
@@ -944,7 +944,7 @@ describe('RemoteButtonsScreen', () => {
     const { http, posts } = setup({ rfStatus: { ...rfStatusFixture, slots } });
     const sheet = await copySheet();
     await userEvent.click(sheet.getByRole('switch', { name: /Remote settings/ }));
-    await userEvent.click(sheet.getByRole('switch', { name: /Key mappings/ }));
+    await userEvent.click(sheet.getByRole('switch', { name: /Button map/ }));
     await userEvent.click(sheet.getByRole('button', { name: 'Copy' }));
     expect(http.get).not.toHaveBeenCalledWith('/api/rf-mapping?slot=2');
     expect(posts[0]?.body).toEqual({
@@ -1104,13 +1104,13 @@ describe('RemoteButtonsScreen', () => {
     );
     const sheet = await screen.findByRole('dialog');
     await userEvent.selectOptions(within(sheet).getByLabelText('Device'), 'Amp');
-    const preview = within(sheet).getByRole('list', { name: 'Keys the preset binds' });
+    const preview = within(sheet).getByRole('list', { name: 'Keys the preset maps' });
     expect(
       within(preview)
         .getAllByRole('listitem')
         .map((row) => row.textContent?.trim()),
     ).toEqual(['Volume up → VolumeUp', 'Volume down → VolumeDown', 'Mute → Mute']);
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Bind 3 keys' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Map 3 keys' }));
 
     expect(key('Volume up')).toHaveAccessibleName('Volume up: Amp › VolumeUp (Set here) · Vol +');
     await userEvent.click(save());
@@ -1152,7 +1152,7 @@ describe('RemoteButtonsScreen', () => {
     );
     const sheet = await screen.findByRole('dialog');
     await userEvent.selectOptions(within(sheet).getByLabelText('Device'), 'Amp');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Bind 3 keys' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Map 3 keys' }));
     await userEvent.click(save());
     expect((posts[0]?.body as RemoteSlotMap).activities['100']).toEqual({
       VolumeUp: { ...ampUp, value: 30 },
@@ -1241,7 +1241,7 @@ describe('RemoteButtonsScreen', () => {
     expect(key('Number 5')).toBeTruthy();
     expect(key('Light 1')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Device' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Push to remote' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send to remote' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Show the screen' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Keyboard' })).toBeNull();
   });
@@ -1346,7 +1346,7 @@ describe('RemoteButtonsScreen', () => {
     await userEvent.click(key('Off'));
     let editor = await screen.findByRole('dialog', { name: /Off/ });
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-    expect(key('Off')).toHaveAccessibleName('Off: Unmapped (Set here)');
+    expect(key('Off')).toHaveAccessibleName('Off: Not mapped (Set here)');
     expect(save()).toBeDisabled();
 
     await pickActivity('Watch TV');
@@ -1369,20 +1369,20 @@ describe('RemoteButtonsScreen', () => {
     });
     await ready();
     await pickActivity('Watch TV');
-    expect(key('Off')).toHaveAccessibleName('Off: Unmapped (Set here)');
+    expect(key('Off')).toHaveAccessibleName('Off: Not mapped (Set here)');
 
     await userEvent.click(key('Off'));
     const editor = await screen.findByRole('dialog', { name: /Off/ });
     const action = within(editor).getByLabelText('Action type');
     expect(within(action).getByRole('option', { selected: true })).toHaveTextContent(
-      'Unmapped (do nothing)',
+      'Not mapped (does nothing)',
     );
     await userEvent.click(within(editor).getByRole('tab', { name: 'Long press' }));
     await userEvent.selectOptions(within(editor).getByLabelText('Action type'), 'help');
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
     expect(key('Off')).toHaveAccessibleName('Off: Long press: Activity help (Set here)');
     expect(screen.getByText('Long press: Activity help')).toBeTruthy();
-    expect(screen.queryByText(/the inherited binding is not used/)).toBeNull();
+    expect(screen.queryByText(/the inherited mapping is not used/)).toBeNull();
     await userEvent.click(save());
     expect(posts[0]!.body).toMatchObject({
       activities: {
@@ -1403,7 +1403,7 @@ describe('RemoteButtonsScreen', () => {
     await pickActivity('Watch TV');
     await userEvent.click(key('Mute'));
     expect(screen.getByText('Double press: Activity help')).toBeTruthy();
-    expect(screen.queryByText(/the inherited binding is not used/)).toBeNull();
+    expect(screen.queryByText(/the inherited mapping is not used/)).toBeNull();
   });
 
   it("never turns a key layer's Off press into the end of the activity with None", async () => {
@@ -1491,7 +1491,7 @@ describe('RemoteButtonsScreen', () => {
     editor = await screen.findByRole('dialog', { name: /Off/ });
     expect(
       within(within(editor).getByLabelText('Action type')).getByRole('option', { selected: true }),
-    ).toHaveTextContent('Unmapped (do nothing)');
+    ).toHaveTextContent('Not mapped (does nothing)');
     await userEvent.click(within(editor).getByRole('tab', { name: 'Long press' }));
     await userEvent.selectOptions(within(editor).getByLabelText('Action type'), 'help');
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
@@ -1982,7 +1982,9 @@ describe('RemoteButtonsScreen', () => {
 
   it('offers no save after a failed read, which would wipe the map', async () => {
     setup({ map: new Error('timeout') });
-    expect(await screen.findByText("The slot's key map could not be read: timeout")).toBeTruthy();
+    expect(
+      await screen.findByText("The slot's button map could not be read: timeout"),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save to the Hub' })).toBeNull();
   });
 
@@ -2006,7 +2008,7 @@ describe('RemoteButtonsScreen', () => {
   it('pushes to the remote only what the Hub stored', async () => {
     const { posts } = setup();
     await ready();
-    const push = screen.getByRole('button', { name: 'Push to remote' });
+    const push = screen.getByRole('button', { name: 'Send to remote' });
 
     await userEvent.click(key('Mute'));
     const editor = await screen.findByRole('dialog');

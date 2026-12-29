@@ -1078,16 +1078,16 @@ static void handle_command_topic(const char *sub, const char *payload) {
     const char *cmd = slash + 1;
     if (!dev[0] || !cmd[0]) return;
     HUB_LOG_INFO("MQTT command/%s/%s (payload %s)", dev, cmd, payload ? payload : "");
-    /* A payload that is a plain integer is the command's value (a plugin slider, a level) */
+    /* A payload that is a plain integer is the command's value (a plugin command, a level) */
     char *end = NULL;
     long v = (payload && payload[0]) ? strtol(payload, &end, 10) : 0;
     /* a Home Assistant command: origin mqtt, refused without a broker login (12.1), logged. For a
-     * slider or select the payload is its value (12.4): a number for a slider, the option's text
-     * for a select (a number-looking option too, "1080"); another command takes none, so a text
-     * payload such as discovery's "PRESS" is not a value */
+     * slider or select, of Home Assistant (12.4) or a plugin (5.1), the payload is its value: a
+     * number for a slider, the option's text for a select (a number-looking option too, "1080");
+     * another command takes none, so a text payload such as discovery's "PRESS" is not a value */
     char kind[16] = "";
     cJSON *hv = NULL;
-    if (payload && payload[0] && hw_device_command_ha_kind(dev, 0, cmd, kind, sizeof(kind))) {
+    if (payload && payload[0] && hw_device_command_kind(dev, 0, cmd, kind, sizeof(kind))) {
         if (strcmp(kind, "slider") == 0) {
             cJSON *pv = cJSON_ParseWithOpts(payload, NULL, 1); /* whole, no trailing text */
             hv = cJSON_IsNumber(pv) ? pv : cJSON_CreateString(payload); /* text: out of range */

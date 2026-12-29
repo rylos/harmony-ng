@@ -232,7 +232,7 @@ describe('RemoteSettings, on the remotes’ page', () => {
     const { posts } = setup();
     await ready();
 
-    await userEvent.click(form().getByRole('switch', { name: /Key delivery ACK/ }));
+    await userEvent.click(form().getByRole('switch', { name: /Resend lost key presses/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Longer long press' }));
     await userEvent.click(screen.getByRole('button', { name: 'Shorter double press window' }));
     await userEvent.click(save());
@@ -249,7 +249,7 @@ describe('RemoteSettings, on the remotes’ page', () => {
     const hub = $state({ rfStatus: rfStatusFixture as RfStatusEvent | null });
     const { posts } = setup({ hub });
     await ready();
-    await userEvent.click(form().getByRole('switch', { name: /Key delivery ACK/ }));
+    await userEvent.click(form().getByRole('switch', { name: /Resend lost key presses/ }));
     const longer = screen.getByRole('button', { name: 'Longer long press' });
     await userEvent.click(longer);
 
@@ -258,7 +258,7 @@ describe('RemoteSettings, on the remotes’ page', () => {
     flushSync();
 
     expect(longer).toHaveFocus();
-    expect(form().getByRole('switch', { name: /Key delivery ACK/ })).not.toBeChecked();
+    expect(form().getByRole('switch', { name: /Resend lost key presses/ })).not.toBeChecked();
     await userEvent.click(save());
     expect(posts[0]?.body).toMatchObject({ keyAckEnabled: false, longPressMs: 650 });
   });
@@ -422,7 +422,7 @@ describe('RemoteSettings, on the remotes’ page', () => {
     const stopped = { ...rfStatusFixture, running: false } as RfStatusEvent;
     const hub = $state({ rfStatus: stopped });
     setup({ hub, answers: [new Error('stopped'), remoteConfigFixture] });
-    const message = 'The RF service is not running: remotes come back once it has started.';
+    const message = 'The RF receiver is not running: remotes come back once it has started.';
     expect(await screen.findByText(message)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Language/ })).toBeNull();
 

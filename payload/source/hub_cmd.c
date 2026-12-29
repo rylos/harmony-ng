@@ -1181,9 +1181,12 @@ static cJSON *execute(const cJSON *req, int role, int origin) {
             /* a value a Home Assistant slider or select does not take (1.5, an unknown option),
              * also when it is not an integer: as POST /api/ir-send answers */
             if (rc == HW_ERR_VALUE_RANGE) return ack(req, action, 0, 400, "value out of range");
-            /* a value that is not an integer, sent to no Home Assistant command (an unknown device
-             * or command too): 400 as before 12.4, nothing went out */
-            if (rc != 0 && hctx.value_not_int) return ack(req, action, 0, 400, "value must be an integer");
+            /* a value that is not an integer, sent to a command that takes none (an unknown device
+             * or command too): 400 as before 12.4, nothing went out. For a slider or select the
+             * value was good, and the send failed for another reason */
+            if (rc != 0 && hctx.value_not_int &&
+                hw_device_command_needs_value_ref(dev_buf, 0, req_cmd_id, cmd_list[0], req_tr, req_plug) != 2)
+                return ack(req, action, 0, 400, "value must be an integer");
             if (rc == -5) return ack(req, action, 0, 404, "Device not found");
             if (rc == -6) return ack(req, action, 0, 404, "Command not found");
             if (rc == HW_ERR_VALUE_MISSING) return ack(req, action, 0, 400, "value required (the command has a range)");

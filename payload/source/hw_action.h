@@ -322,7 +322,7 @@ int hw_device_command_ha_class_ref(const char *target, int match_mode,
                                    const char *command_id, const char *command,
                                    const char *transport, const char *plugin_id,
                                    char *cls, size_t cls_len);
-/* The fixed value of a binding or step that names a Home Assistant slider or select (12.4
+/* The fixed value of a binding or step that names a Home Assistant or plugin slider or select (12.4
  * "Fixed values in bindings"): 0 (also for any other command, one not found, or no value given:
  * such a binding saves and sends nothing at a press), or HW_ERR_VALUE_RANGE for a value the
  * command does not take. at_save: checked as a save checks it, where a select option need only be
@@ -357,20 +357,25 @@ int hw_bindings_value_check(const cJSON *j, char *why, size_t why_len);
  * Home Assistant slider or select, a delay): a save stores a value only where it is used. A step
  * whose command is not found keeps it (a command the same device save adds). */
 void hw_steps_drop_unused_values(cJSON *steps, const char *own_device);
-/* The kind (12.2: button, switch, slider, select) of the Home Assistant command a send of command
- * on target lands on: 1 and out filled, or 0 when it is no Home Assistant command */
-int hw_device_command_ha_kind(const char *target, int match_mode, const char *command, char *out, size_t len);
+/* The kind of the command a send of command on target lands on: 1 and out filled for a Home
+ * Assistant command (12.2: button, switch, slider, select) and for a plugin's slider or select,
+ * 0 for every other command */
+int hw_device_command_kind(const char *target, int match_mode, const char *command, char *out, size_t len);
 /* 1 when a command of this device must never go out as an infrared code: the device is a
  * HomeAssistant device (whatever the command), or the command is a Combined device's "ha" one
  * (12.4). The activity steps' fallback for a command name that is itself a code asks this. */
 int hw_device_command_never_ir(const char *target, int match_mode,
                                const char *command_id, const char *command,
                                const char *transport, const char *plugin_id);
+/* Where a command of a plugin device goes: 1 with the plugin's id and the code its manifest entry
+ * has (keyCode, else raw, else PLUGIN:<id>:<name>), 0 for a sequence and every other command */
+int hw_command_plugin_code(const cJSON *dev, const cJSON *cmd, char *plugin_id, size_t id_size,
+                           char *code, size_t code_size);
 /* 1 when value fits the command's "range" (or the command has none) */
 int hw_command_value_in_range(const cJSON *cmd, int value);
 /* 1 when the device's command (exact name, any case) is a plugin command with a range, so a
  * send without a value would be refused. 0 while the command's infrared alternative is on: the
- * infrared send takes no value. 2 for a Home Assistant slider or select command (12.4). */
+ * infrared send takes no value. 2 for a slider or select of Home Assistant (12.4) or a plugin. */
 int hw_device_command_needs_value(const char *target, int match_mode, const char *command);
 int hw_device_command_needs_value_ref(const char *target, int match_mode,
                                       const char *command_id, const char *command,

@@ -522,7 +522,7 @@ const de: Catalog = {
     sso_label: 'Text der Schaltfläche',
     sso_role_claim: 'Claim mit den Rollen',
     sso_admin_values: 'Werte für Admin (durch Komma getrennt)',
-    sso_user_values: 'Werte für Bediener (durch Komma getrennt)',
+    sso_user_values: 'Werte für Benutzer (durch Komma getrennt)',
     sso_username_claim: 'Claim mit dem Benutzernamen',
     sso_scopes: 'Zusätzliche Scopes',
     sso_saved: 'Einstellungen für Single Sign-on gespeichert',
@@ -1750,7 +1750,7 @@ const de: Catalog = {
     pairing_open: '30 Sekunden lang offen',
     pairing_open_slot: '30 Sekunden lang offen: Die nächste Fernbedienung kommt in Slot {slot}',
     pairing_help:
-      'Auf einer Fernbedienung mit Bildschirm Einstellungen und dann Fernbedienung koppeln öffnen. Bei einer Companion die Kopplungstasten gedrückt halten.',
+      'Auf einer Fernbedienung mit Touchscreen „Mit Hub koppeln“ antippen, oder Einstellungen, System, Kopplung öffnen und „Mit Hub koppeln“ antippen. Bei einer Companion die Kopplungstasten gedrückt halten.',
     cancel_pairing: 'Kopplung abbrechen',
     unknown: 'Unbekannt',
     none: 'Keine',

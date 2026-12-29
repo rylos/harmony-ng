@@ -515,7 +515,7 @@ const es: Catalog = {
     sso_label: 'Texto del botón',
     sso_role_claim: 'Claim de roles',
     sso_admin_values: 'Valores para administrador (separados por comas)',
-    sso_user_values: 'Valores para operador (separados por comas)',
+    sso_user_values: 'Valores para usuario (separados por comas)',
     sso_username_claim: 'Claim del nombre de usuario',
     sso_scopes: 'Scopes adicionales',
     sso_saved: 'Ajustes de inicio de sesión único guardados',
@@ -1721,7 +1721,7 @@ const es: Catalog = {
     pairing_open: 'Abierto durante 30 segundos',
     pairing_open_slot: 'Abierto durante 30 segundos: el próximo mando entra en la ranura {slot}',
     pairing_help:
-      'En un mando con pantalla, abre Ajustes y luego Emparejar mando. En un Companion, mantén pulsados sus botones de emparejamiento.',
+      'En un mando con pantalla táctil, toca «Vincular al Hub», o abre Ajustes, Sistema, Vinculación y toca «Iniciar vinculación». En un Companion, mantén pulsados sus botones de emparejamiento.',
     cancel_pairing: 'Cancelar el emparejamiento',
     unknown: 'Desconocido',
     none: 'Ninguna',

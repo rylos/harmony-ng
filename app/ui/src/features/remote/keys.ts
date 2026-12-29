@@ -2,6 +2,7 @@ import { t, type MessageKey } from '../../lib/i18n/index.svelte';
 import { commandOf } from '../../lib/services/devices';
 import type { Activity, Device, DeviceCommand } from '../../lib/services/types';
 import { activityDeviceIds } from '../activities/sequence';
+import { pluginControl } from '../devices/devices';
 import { changeRepeats, haValueSpec, nameWithStep } from '../devices/ha-value';
 
 /** What a key sends: one command of one device. */
@@ -359,13 +360,15 @@ export function holdRepeats(command: DeviceCommand, caption = ''): boolean {
 /**
  * {@link holdRepeats} for what a key sends: a step that changes a slider (docs/API.md 12.4) goes on
  * changing it whatever the command is named, a thermostat's target once per press. A Combined
- * device's command names its slider only with all `devices`; the Hub keeps the rule without them.
+ * device's command names its slider only with all `devices`; the Hub keeps the rule without them. A
+ * plugin's slider or select is sent once, also from a held key (docs/PLUGINS.md).
  */
 export function bindingRepeats(
   { device, command, by }: KeyBinding,
   caption = '',
   devices: readonly Device[] = [device],
 ): boolean {
+  if (pluginControl(device, command)) return false;
   if (by === undefined) return holdRepeats(command, caption);
   if (command.commandClass === 'fire_once') return false;
   const spec = haValueSpec(device, command, devices);

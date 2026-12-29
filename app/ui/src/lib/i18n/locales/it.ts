@@ -518,7 +518,7 @@ const it: Catalog = {
     sso_label: 'Testo del pulsante',
     sso_role_claim: 'Claim dei ruoli',
     sso_admin_values: 'Valori per admin (separati da virgole)',
-    sso_user_values: 'Valori per operatore (separati da virgole)',
+    sso_user_values: 'Valori per utente (separati da virgole)',
     sso_username_claim: 'Claim del nome utente',
     sso_scopes: 'Scope aggiuntivi',
     sso_saved: 'Impostazioni single sign-on salvate',
@@ -1718,7 +1718,7 @@ const it: Catalog = {
     pairing_open: 'Aperta per 30 secondi',
     pairing_open_slot: 'Aperta per 30 secondi: il prossimo telecomando entra nello slot {slot}',
     pairing_help:
-      'Su un telecomando con schermo, apri Impostazioni, poi Associa telecomando. Su un Companion, tieni premuti i tasti di associazione.',
+      'Su un telecomando con touchscreen, tocca «Abbina all’Hub», oppure apri Impostazioni, Sistema, Abbinamento e tocca «Avvia abbinamento». Su un Companion, tieni premuti i tasti di associazione.',
     cancel_pairing: 'Annulla l’associazione',
     unknown: 'Sconosciuto',
     none: 'Nessuno',

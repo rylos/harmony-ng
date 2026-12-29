@@ -518,7 +518,7 @@ const nn: Catalog = {
     sso_label: 'Knappetekst',
     sso_role_claim: 'Rolle-claim',
     sso_admin_values: 'Verdiar for admin (kommaseparert)',
-    sso_user_values: 'Verdiar for operatør (kommaseparert)',
+    sso_user_values: 'Verdiar for brukar (kommaseparert)',
     sso_username_claim: 'Brukarnamn-claim',
     sso_scopes: 'Ekstra scopes',
     sso_saved: 'Innstillingar for enkel pålogging lagra',
@@ -1719,7 +1719,7 @@ const nn: Catalog = {
     pairing_open: 'Open i 30 sekund',
     pairing_open_slot: 'Open i 30 sekund: neste fjernkontroll kjem på plass {slot}',
     pairing_help:
-      'På ein fjernkontroll med berøringsskjerm opnar du Innstillingar og deretter Par fjernkontroll. På ein Companion held du inne paringsknappane.',
+      'På ein fjernkontroll med berøringsskjerm trykkjer du på «Pair with Hub», eller opnar Settings, System, Hub pairing og trykkjer på «Start pairing». På ein Companion held du inne paringsknappane.',
     cancel_pairing: 'Avbryt paring',
     unknown: 'Ukjend',
     none: 'Ingen',

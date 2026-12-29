@@ -2,6 +2,7 @@
 #define HARMONY_PLUGIN_MGR_H
 
 #include "cJSON.h"
+#include "cmd_control.h"
 #include <stddef.h>
 #include <string.h>
 #include <strings.h>
@@ -170,6 +171,14 @@ cJSON *plugin_mgr_get_device_definition(const char *plugin_id);
 /* A copy of one top-level manifest item of an installed plugin (e.g. "pairing"), or NULL;
  * the caller deletes it */
 cJSON *plugin_mgr_get_manifest_item(const char *plugin_id, const char *key);
+
+/* The value for a command of a plugin device, checked against the slider or select its manifest
+ * describes under this keyCode (cmd_control.h). From memory, so also for the key path. */
+cmd_value_result_t plugin_mgr_control_value(const char *plugin_id, const char *key_code, const cJSON *value,
+                                            int at_save, cmd_control_value_t *out);
+/* A copy of that slider's or select's fields (cmd_control_field_name()), those the manifest has.
+ * NULL for a plain command or a plugin that is not installed; the caller deletes it */
+cJSON *plugin_mgr_control_fields(const char *plugin_id, const char *key_code);
 
 /* Check if a plugin is currently in use by any configured device */
 int plugin_mgr_is_in_use_by_device(const char *plugin_id, char *device_name_out, size_t dev_name_sz);

@@ -154,7 +154,7 @@ for (const layout of layouts) {
       await expect(save).toBeDisabled();
 
       await page.getByRole('textbox', { name: 'Name' }).fill('Living TV');
-      await page.getByRole('radio', { name: /Discrete/ }).check();
+      await page.getByRole('radio', { name: /Separate commands/ }).check();
       await page.getByRole('spinbutton', { name: 'Between commands (ms)' }).fill('150');
       await page.getByRole('spinbutton', { name: 'Between commands (ms)' }).blur();
       await save.click();
@@ -177,7 +177,7 @@ for (const layout of layouts) {
 
       await page.reload();
       await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Living TV');
-      await expect(page.getByRole('radio', { name: /Discrete/ })).toBeChecked();
+      await expect(page.getByRole('radio', { name: /Separate commands/ })).toBeChecked();
     });
 
     test('adds an input with the command that selects it, and saves the list', async ({ page }) => {

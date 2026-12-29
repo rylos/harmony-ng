@@ -76,6 +76,8 @@ static const char *const k_capabilities[] = {
                             * state's mode, fan_mode and temperature (API.md 12.2, 13.4) */
     "ha_value_by",         /* a slider's "by" in the catalog, "by" in ha_command (API.md 12.2, 12.4) */
     "activity_pages",      /* page of an activity: the pages of a touchscreen remote's activity list (API.md 4.6) */
+    "plugin_controls",     /* a plugin command's kind, slider or select: its fields in the device lists, its
+                            * value from bindings and sends, "assumed" states (PLUGINS.md, API.md 5.1, 12.4, 13.4) */
     NULL
 };
 

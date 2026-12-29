@@ -53,6 +53,12 @@ export function pluginInputValue(inp) {
   return inp.value;
 }
 
+// Whether a command gets the range of its manifest entry: not a slider's ("kind"), which the Hub
+// reads from the manifest
+function hasOwnRange(c) {
+  return Array.isArray(c.range) && !c.kind;
+}
+
 // A device command made from a default_commands entry of the plugin's manifest
 export function pluginDefaultCommand(c, pluginId) {
   if (c.transport === 'macro') {
@@ -69,7 +75,7 @@ export function pluginDefaultCommand(c, pluginId) {
     keyCode: code,
     raw: c.raw || code,
     ...(typeof c.commandClass === 'string' && c.commandClass ? { commandClass: c.commandClass } : {}),
-    ...(Array.isArray(c.range) ? { range: c.range } : {}),
+    ...(hasOwnRange(c) ? { range: c.range } : {}),
     ...(typeof c.irKeyCode === 'string' && c.irKeyCode ? { irKeyCode: c.irKeyCode } : {}),
     ...(typeof c.irWhen === 'string' && c.irWhen ? { irWhen: c.irWhen } : {}),
   };
@@ -102,7 +108,7 @@ export function pluginPresetRequest(c, dev, pluginId, withTransport) {
     raw: c.keyCode,
     mode: 'plugin',
     ...(typeof c.commandClass === 'string' && c.commandClass ? { commandClass: c.commandClass } : {}),
-    ...(Array.isArray(c.range) ? { range: c.range } : {}),
+    ...(hasOwnRange(c) ? { range: c.range } : {}),
     ...(c.irKeyCode ? { irKeyCode: c.irKeyCode } : {}),
     ...(c.irWhen ? { irWhen: c.irWhen } : {})
   });

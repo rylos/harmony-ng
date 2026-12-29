@@ -585,7 +585,7 @@ describe('DeviceScreen', () => {
       expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
         'PowerOn IR',
         'Home Repeatable (repeat while held) Bluetooth',
-        'Movie 2 steps Macro',
+        'Movie 2 steps Sequence',
       ]);
     });
 

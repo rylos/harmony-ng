@@ -515,7 +515,7 @@ const nl: Catalog = {
     sso_label: 'Knoptekst',
     sso_role_claim: 'Claim met de rollen',
     sso_admin_values: "Waarden voor beheerder (gescheiden door komma's)",
-    sso_user_values: "Waarden voor operator (gescheiden door komma's)",
+    sso_user_values: 'Waarden voor gebruiker (gescheiden door komma’s)',
     sso_username_claim: 'Claim met de gebruikersnaam',
     sso_scopes: 'Extra scopes',
     sso_saved: 'Instellingen voor single sign-on opgeslagen',
@@ -1730,7 +1730,7 @@ const nl: Catalog = {
     pairing_open: '30 seconden open',
     pairing_open_slot: '30 seconden open: de volgende afstandsbediening komt in slot {slot}',
     pairing_help:
-      'Open op een afstandsbediening met scherm Instellingen en dan Afstandsbediening koppelen. Houd bij een Companion de koppelknoppen ingedrukt.',
+      'Tik op een afstandsbediening met aanraakscherm op ‘Koppelen met Hub’, of open Instellingen, Systeem, Koppelen en tik op ‘Koppelen met Hub’. Houd bij een Companion de koppelknoppen ingedrukt.',
     cancel_pairing: 'Koppelen annuleren',
     unknown: 'Onbekend',
     none: 'Geen',

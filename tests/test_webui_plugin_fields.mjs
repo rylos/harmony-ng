@@ -63,6 +63,14 @@ await t.check('legacy UI: a command from default_commands keeps irKeyCode and ir
   assert.deepEqual(plain, { name: 'Level', keyCode: 'PLUGIN:fan:Level', raw: 'PLUGIN:fan:Level', range: [0, 31] });
 });
 
+await t.check('legacy UI: the range of a slider stays in the manifest', () => {
+  const slider = { name: 'Temperature', keyCode: 'PLUGIN:ac:Temperature', kind: 'slider', range: [16, 30] };
+  assert.deepEqual(legacy.pluginDefaultCommand(slider, 'ac'),
+    { name: 'Temperature', keyCode: 'PLUGIN:ac:Temperature', raw: 'PLUGIN:ac:Temperature' });
+  const request = legacy.pluginPresetRequest(slider, { id: 5, type: 'plugin:ac' }, 'ac', body => body);
+  assert.equal('range' in request, false);
+});
+
 // installed version, catalog version, whether the marketplace offers an update, and whether the
 // installed plugin runs on this Hub (compatible false: built for the other platform, such as a v4
 // plugin on a v4-time64 Hub: the catalog's build for this Hub is offered also at the same version)

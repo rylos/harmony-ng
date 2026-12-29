@@ -315,7 +315,7 @@ Harmony-NG supports all major Logitech Harmony physical remotes:
    - *Note: When a sleeping BLE remote is pressed, the first button press wakes the remote (showing a red light on the B25) and will drop; the second button press will register once the BLE remote finishes reconnecting to the Harmony Hub.*
 
 4. **Bluetooth keyboards and BLE remotes as inputs**:
-   - The Hub has one BLE input slot, the Bluetooth remote slot. Put the BLE remote or keyboard in pairing mode, open **Settings → Bluetooth → Bluetooth remote**, choose **Scan for remotes**, pick the device and pair it. Its buttons are mapped per activity under **Key mapping**.
+   - The Hub has one BLE input slot, the Bluetooth remote slot. Put the BLE remote or keyboard in pairing mode, open **Settings → Bluetooth → Bluetooth remote**, choose **Scan for remotes**, pick the device and pair it. Its buttons are mapped per activity under **Button map**.
    - Consumer Control usages (page `0x0C`) that the Hub has no name for are kept as `consumer_0x00ab` (four lower-case hex digits). Map one to a command like any other button, or receive it from Home Assistant or a plugin. Known usages keep their usual names (`home`, `back`, `select`, `play_pause`, `vol_up`, ...).
    - A BLE keyboard paired in this slot sends key reports; only the keys the Hub maps are acted on (text forwarding to a Bluetooth host is not part of this input mode). A keyboard that needs a passkey, Classic Bluetooth input and USB receivers are not supported in this slot.
    - The reverse direction, the Hub typing into a Bluetooth host, is under **Device settings → Bluetooth → Advertised identity**: a host may receive its own Bluetooth name and SDP Device ID (vendor and product id). A host usually keeps what it read while pairing, so pair it again after changing them.
@@ -328,12 +328,12 @@ The Hub has one BLE input slot. A keyboard uses the same slot as the Bluetooth r
 Keep your remote mappings and layers saved while using the keyboard.
 
 1. In **Settings → Bluetooth**, pair the Hub as a keyboard with each receiving host.
-   Enable the keyboard page, link each host to a Bluetooth device and include that
+   Turn on **Keyboard** under **What the Hub sends the host**, link each host to a Bluetooth device and include that
    device in the activity that uses it. A paired host can be selected while
    disconnected. Connect it before typing.
 2. Open **Bluetooth remote**, put the BLE keyboard into pairing mode, choose
    **Scan for remotes**, select the keyboard and pair it.
-3. Under **Key mapping**, choose an activity, then its **BLE keyboard target**.
+3. Under **Button map**, choose an activity, then what the **Bluetooth keyboard types on**.
    Repeat for each activity and choose **Save mappings**. The choices survive restart.
    Choosing **Off** for every target and saving restores normal button mapping.
 4. Start an activity, focus a search field and type. The host controls layout and
@@ -603,6 +603,18 @@ Harmony-NG is created by [@iranl](https://github.com/iranl) and maintained under
 | [`Harmony-NG/ha-harmony-ng`](https://github.com/Harmony-NG/ha-harmony-ng) | Home Assistant integration (Python) | [@alexdelprete](https://github.com/alexdelprete) |
 | [`Harmony-NG/harmony-ng-tauri`](https://github.com/Harmony-NG/harmony-ng-tauri) | App for Android, Windows, Linux & macOS (Svelte 5 + Tauri 2) | [@alexdelprete](https://github.com/alexdelprete), [@iranl](https://github.com/iranl), [@Triskae](https://github.com/Triskae) |
 | [`Harmony-NG/harmony-ng-apps`](https://github.com/Harmony-NG/harmony-ng-apps) | Client apps for Apple platforms, desktop, Android & Pebble (GPUI / SwiftUI) | [@avias8](https://github.com/avias8), [@Triskae](https://github.com/Triskae) |
+
+---
+
+## Community Projects
+
+These independent projects are built by members of the community outside the [Harmony-NG](https://github.com/Harmony-NG) organization. They are **not maintained, controlled, reviewed, or audited by Harmony-NG**, and you use them at your own risk — we simply like what their authors are building and want to highlight them here.
+
+| Project | Author | Description | Discussion |
+|---|---|---|---|
+| [`demrios-de/harmony-ng-theme-studio`](https://github.com/demrios-de/harmony-ng-theme-studio) | [@demrios-de](https://github.com/demrios-de) | Browser-based theme editor and live previewer for Harmony-NG touchscreen remotes (Harmony Elite / 950), with WebAssembly firmware rendering and ready-to-install ZIP export. | [#970](https://github.com/Harmony-NG/harmony-ng/discussions/970) |
+| [`DARKFiB3R/harmony-ng-pc-control`](https://github.com/DARKFiB3R/harmony-ng-pc-control) | [@DARKFiB3R](https://github.com/DARKFiB3R) | Mirror and drive a Harmony Elite / 950 running Harmony-NG from a Windows PC over USB. | — |
+| [`DARKFiB3R/harmony-nx`](https://github.com/DARKFiB3R/harmony-nx) | [@DARKFiB3R](https://github.com/DARKFiB3R) | Home Assistant Lovelace remote card for Harmony-NG with a Harmony 950-style touchscreen preview. | [#612](https://github.com/Harmony-NG/harmony-ng/discussions/612) |
 
 ---
 
