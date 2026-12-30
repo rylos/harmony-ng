@@ -431,7 +431,7 @@ describe('DeviceScreen', () => {
     ).toEqual(['PowerOn', 'PowerOff']);
 
     await userEvent.type(screen.getByRole('searchbox'), 'x');
-    expect(screen.getByText('No command matches "powerx".')).toBeTruthy();
+    expect(screen.getByText('No command matches “powerx”.')).toBeTruthy();
   });
 
   it('starts the next device afresh when the screen stays for another id', async () => {

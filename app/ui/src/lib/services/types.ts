@@ -2,9 +2,8 @@
  * Wire types for the Hub REST API and its WebSocket event stream.
  *
  * The shapes come from docs/API.md and docs/openapi.yaml (`x-websocket-messages`). Where those
- * documents abbreviate an object with `"...": "..."`, the fields were checked against the legacy
- * client in android-app/src/api/ (read-only reference) and only the fields a client reads are
- * declared here.
+ * documents abbreviate an object with `"...": "..."`, the fields were checked against the retired
+ * legacy client, and only the fields a client reads are declared here.
  */
 
 import type { HaBridgeStatus } from './ha-bridge';
@@ -107,6 +106,7 @@ export interface ActivityProgressEvent extends HubEventEnvelope {
 export const CONFIG_FILE_NAMES = [
   'devices',
   'activities',
+  'sequences',
   'settings',
   'remote_map',
   'remote_layouts',
@@ -213,6 +213,14 @@ export interface BtStatus {
 
 export interface BtStatusEvent extends BtStatus, HubEventEnvelope {
   type: 'bt_status';
+}
+
+/** Hub-wide Classic Bluetooth settings (`GET` / `POST /api/bt/settings`, docs/API.md 6.11). */
+export interface BtSettings {
+  ok?: boolean;
+  disable_sniff: boolean;
+  /** The answer of a save: false when a running adapter did not take it, until it restarts. */
+  applied?: boolean;
 }
 
 /** The jobs of the Bluetooth adapters (docs/API.md 6.10), in the Hub's order. */
@@ -331,6 +339,8 @@ export interface BtKeyBinding {
   by?: number;
   /** The layer a `layer_toggle` turns over; none for the activity's own. */
   layer?: string;
+  /** The global sequence a `sequence` key runs (docs/API.md 5.6). */
+  sequenceId?: string;
   /** The command a `layer_toggle` sends when its layer comes on, and when it goes off. */
   on?: BtKeyBinding;
   off?: BtKeyBinding;
@@ -500,6 +510,11 @@ export interface MqttStatus {
   baseTopic: string;
   haDiscovery: boolean;
   v2?: boolean;
+  /** The connection is encrypted; absent on a Hub that knows no TLS for MQTT. */
+  tls?: boolean;
+  /** Why the Hub cannot connect: a code (docs/API.md 8.1) and an English text. */
+  error?: string;
+  errorMessage?: string;
 }
 
 export interface MqttStatusEvent extends MqttStatus, HubEventEnvelope {
@@ -585,6 +600,11 @@ export interface DeviceStateEntry {
   volumeText?: string | null;
   soundMode?: string | null;
   signal?: string | null;
+  /** Now Playing v2 optional fields (docs/NOW_PLAYING_DESIGN.md 2, capability `now_playing`). */
+  shuffle?: boolean | null;
+  repeat?: 'off' | 'one' | 'all' | null;
+  coverHash?: string | null;
+  controls?: string[] | null;
   /** Hub clock, seconds; null while the clock is not set. */
   since: number | null;
   age: number | null;
@@ -824,6 +844,30 @@ export interface MacroStep {
   stopOnError?: boolean;
 }
 
+export interface GlobalSequenceStep {
+  type?: 'command' | 'delay';
+  deviceId?: string;
+  command?: string;
+  commandId?: string;
+  transport?: string;
+  plugin?: string;
+  delay?: number;
+  holdMs?: number;
+  stopOnError?: boolean;
+}
+
+export interface GlobalSequence {
+  id: string;
+  name: string;
+  steps: GlobalSequenceStep[];
+}
+
+export interface SequencesResponse {
+  ok?: boolean;
+  version?: number;
+  sequences?: GlobalSequence[];
+}
+
 export interface RemoteBindingAction {
   type?: string;
   action?: string;
@@ -833,9 +877,12 @@ export interface RemoteBindingAction {
   commandId?: string;
   transport?: string;
   plugin?: string;
+  sequenceId?: string;
   activityId?: string;
   targetActivity?: string;
   minutes?: number;
+  /** The app of an `open_app` key (docs/API.md 7.6), by its id. */
+  app?: string;
   layer?: string;
   on?: { deviceId?: string; command?: string; value?: number | string; by?: number };
   off?: { deviceId?: string; command?: string; value?: number | string; by?: number };
@@ -1052,6 +1099,7 @@ export type StateProbe = { host: string; port: number } | { url: string };
 export type DeviceUser =
   | { type: 'activity'; id: string; name?: string; fields?: string[] }
   | { type: 'device'; id: string; name?: string; field?: string }
+  | { type: 'sequence'; id: string; name?: string }
   | {
       type: 'remote_map' | 'bt_remote_map';
       slot?: number;
@@ -1149,6 +1197,8 @@ export interface Activity {
   order: number;
   isDefault?: boolean;
   deviceIds: string[];
+  /** Optional media device override: device id, `'none'`, or absent/empty for automatic. */
+  mediaDevice?: string | null;
   startSequence: StoredSequence;
   stopSequence: StoredSequence;
   [key: string]: unknown;
@@ -1550,6 +1600,9 @@ export interface WifiSaveRequest extends WifiRequest {
   apply: 'save' | 'apply' | 'reboot';
 }
 
+/** How the Hub checks the broker's certificate (docs/API.md 8.1). */
+export type MqttTlsVerify = 'verify' | 'ca' | 'insecure';
+
 /** The stored MQTT settings (`mqtt.json`, docs/API.md 8.1), without the password. */
 export interface MqttConfig {
   enabled: boolean;
@@ -1560,6 +1613,10 @@ export interface MqttConfig {
   clientId: string;
   discoveryPrefix: string;
   haDiscovery: boolean;
+  tls: boolean;
+  tlsVerify: MqttTlsVerify;
+  /** The PEM certificate(s) that `tlsVerify` `ca` trusts. */
+  tlsCa: string;
   /** A password is stored: saving with an empty one keeps it. */
   has_password: boolean;
 }
@@ -1836,6 +1893,8 @@ export interface ImportResponse {
   ok: boolean;
   message?: string;
   warning?: string;
+  /** What the Hub does not use of the restored files: more than its limits (docs/API.md 9.2). */
+  warnings?: string[];
   /** What the import did with the passwords and keys (docs/API.md 9.2), when it had any to settle. */
   secrets?: RestoredSecrets;
   /** The import turned sign-in on: the accounts and tokens to check (docs/API.md 11.1). */

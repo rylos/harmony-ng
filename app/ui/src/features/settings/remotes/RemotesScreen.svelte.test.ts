@@ -520,6 +520,14 @@ describe('RemotesScreen', () => {
     expect(within(slotGroup(1)).queryByRole('button', { name: 'Update' })).toBeNull();
   });
 
+  it('sends the user of a remote newer than the Hub to the update of the Hub', async () => {
+    setup({ status: rf({}, { sw_version: '4.2.0', ota_available: false }), hubVersion: '4.1.3' });
+
+    const row = await screen.findByRole('link', { name: /Newer than the Hub: 4\.2\.0/ });
+    expect(row).toHaveTextContent('update the Hub to 4.2.0 or later');
+    expect(row).toHaveAttribute('href', '#/settings/updates');
+  });
+
   it('turns the RF service on when it is off', async () => {
     const { posts, bodies } = setup({
       services: {

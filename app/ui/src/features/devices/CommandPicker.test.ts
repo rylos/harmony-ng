@@ -84,7 +84,7 @@ describe('CommandPicker', () => {
     await userEvent.type(search(), 'reading');
     expect(options()).toEqual(['Reading light Lounge']);
     await userEvent.type(search(), 'zzz');
-    expect(screen.getByText('No command matches "readingzzz".')).toBeInTheDocument();
+    expect(screen.getByText('No command matches “readingzzz”.')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('0 commands');
   });
 

@@ -141,7 +141,7 @@ Wi-Fi over USB; that works in an emergency boot too, unless you turned the USB s
 > (`/data/harmony/safe_reboot.sh`); the next boot empties the data partition as described below.
 > Or use the installer app's repair.
 
-If the web UI still opens, download a backup from it first (web app: **Settings**, **Backup**; legacy web UI: **Backup & Restore**): the reset erases
+If the web UI still opens, download a backup from it first (web app: **Settings**, **Backup**): the reset erases
 everything.
 
 This erases the whole `data` partition: Harmony-NG, devices, activities, accounts, plugins, Wi-Fi and

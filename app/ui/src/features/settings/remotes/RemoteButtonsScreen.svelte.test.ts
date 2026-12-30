@@ -19,6 +19,7 @@ import type {
 } from '../../../lib/services/types';
 import { remoteConfigFixture } from '../../../test/fixtures/rfRemoteConfig';
 import { rfStatusFixture } from '../../../test/fixtures/rfStatus';
+import { snapshotFixture } from '../../../test/fixtures/snapshot';
 import { holdNextCall } from '../../../test/mock-hub-http';
 import { pickCommand } from '../../../test/pick-command';
 import RemoteButtonsScreen from './RemoteButtonsScreen.svelte';
@@ -51,6 +52,7 @@ function setup({
   expanded = false,
   layouts = {} as Record<string, unknown> | Error,
   installed = null as { id: string; type: string; name?: string }[] | null,
+  opensApps = false,
   inventory = { devices, error: null } as { devices: Device[] | null; error: unknown },
 } = {}) {
   // What the Hub stores: a test changes it to what a save or a copy writes.
@@ -86,6 +88,9 @@ function setup({
     staleFiles: [] as ConfigFileName[],
     markFresh: vi.fn(),
     lastButton: null as ButtonEvent | null,
+    snapshot: opensApps
+      ? { ...snapshotFixture, hub: { ...snapshotFixture.hub, capabilities: ['open_app_key'] } }
+      : null,
   });
   const snackbar = { show: vi.fn() };
   const loadRenderer = vi.fn();
@@ -184,7 +189,7 @@ describe('RemoteButtonsScreen', () => {
     await userEvent.click(tabs.getByRole('tab', { name: 'Companion' }));
     expect(navigate).toHaveBeenCalledWith('/settings/remotes/2/buttons/100', inPlace);
 
-    await pickActivity('Off / Idle (Default)');
+    await pickActivity('Off / Idle (default)');
     await userEvent.click(tabs.getByRole('tab', { name: 'Companion' }));
     expect(navigate).toHaveBeenLastCalledWith('/settings/remotes/2/buttons', inPlace);
   });
@@ -384,18 +389,18 @@ describe('RemoteButtonsScreen', () => {
     expect(screen.getByLabelText('Activity')).toHaveDisplayValue('Watch TV');
 
     await rerender({ params: { slot: '1', activity: '-1' } });
-    expect(screen.getByLabelText('Activity')).toHaveDisplayValue('Off / Idle (Default)');
+    expect(screen.getByLabelText('Activity')).toHaveDisplayValue('Off / Idle (default)');
     await rerender({ params: { slot: '1', activity: '100' } });
     expect(screen.getByLabelText('Activity')).toHaveDisplayValue('Watch TV');
     await rerender({ params: { slot: '1', activity: '999' } });
-    expect(screen.getByLabelText('Activity')).toHaveDisplayValue('Off / Idle (Default)');
+    expect(screen.getByLabelText('Activity')).toHaveDisplayValue('Off / Idle (default)');
   });
 
   it('opens on Off for an activity the Hub no longer has', async () => {
     setup({ activity: '999' });
     await ready();
 
-    expect(screen.getByLabelText('Activity')).toHaveDisplayValue('Off / Idle (Default)');
+    expect(screen.getByLabelText('Activity')).toHaveDisplayValue('Off / Idle (default)');
   });
 
   it('binds a key in an activity, saves the map and shows what the Hub stored', async () => {
@@ -453,7 +458,7 @@ describe('RemoteButtonsScreen', () => {
 
     // The editor names the Amp's command, not the TV's in its place.
     await userEvent.click(key('Light 1'));
-    expect(screen.getByText(/shown here for Off \/ Idle \(Default\)/)).toBeTruthy();
+    expect(screen.getByText(/shown here for Off \/ Idle \(default\)/)).toBeTruthy();
     let editor = await screen.findByRole('dialog');
     expect(within(editor).getByLabelText('Command')).toHaveTextContent('Amp › Mute');
     await userEvent.selectOptions(
@@ -1816,6 +1821,7 @@ describe('RemoteButtonsScreen', () => {
     { id: 'dusk', type: 'theme', name: 'Dusk' },
     { id: 'weather', type: 'app' },
   ];
+  const opensApps = true;
   const optionsOf = (select: HTMLElement) =>
     within(select)
       .getAllByRole('option')
@@ -1851,6 +1857,98 @@ describe('RemoteButtonsScreen', () => {
     await userEvent.click(save());
     const [{ body }] = posts as unknown as [{ body: RemoteSlotMap }];
     expect(body.activities).toEqual({ '-1': {}, '100': { startPage: 'numpad' } });
+  });
+
+  const typesOf = (editor: HTMLElement) => optionsOf(within(editor).getByLabelText('Action type'));
+
+  it('opens an app with a key, also while everything is off', async () => {
+    const { posts } = setup({ installed: onRemote, map: { activities: { '-1': {} } }, opensApps });
+    await ready();
+    await userEvent.click(key('Red'));
+    const editor = await screen.findByRole('dialog');
+    await userEvent.selectOptions(within(editor).getByLabelText('Action type'), 'Open an app');
+    const app = within(editor).getByRole('combobox', { name: 'App' });
+    expect(app).toHaveValue('roon');
+    expect(optionsOf(app)).toEqual(['Roon', 'weather']);
+    await userEvent.selectOptions(app, 'weather');
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+    expect(key('Red')).toHaveAccessibleName('Red: Open an app: weather (Set here)');
+    await userEvent.click(save());
+    expect(posts[0]).toMatchObject({
+      body: {
+        activities: { '-1': { Red: { type: 'open_app', action: 'open_app', app: 'weather' } } },
+      },
+    });
+  });
+
+  it.each([
+    ['a Hub that does not open them', { installed: onRemote }],
+    ['a remote without apps', { installed: [], opensApps }],
+    ['a Hub that does not say what is installed', { opensApps }],
+  ])('offers a key no app on %s', async (_, given) => {
+    setup({ map: { activities: { '-1': {} } }, ...given });
+    await ready();
+    await userEvent.click(key('Red'));
+    expect(typesOf(await screen.findByRole('dialog'))).not.toContain('Open an app');
+  });
+
+  it('keeps the app of a key that is not on the remote any more', async () => {
+    const red = { action: 'open_app', app: 'doom' };
+    const { posts } = setup({
+      installed: onRemote,
+      opensApps,
+      map: { activities: { '-1': { Red: red } } },
+    });
+    await ready();
+    await userEvent.click(key('Red'));
+    const editor = await screen.findByRole('dialog');
+    const app = within(editor).getByRole('combobox', { name: 'App' });
+    expect(app).toHaveValue('doom');
+    expect(optionsOf(app)).toEqual(['Roon', 'weather', 'doom (not on this remote)']);
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+    await unbind('Blue');
+    expect(key('Red')).toHaveAccessibleName('Red: Open an app: doom (Set here)');
+    expect(posts).toEqual([]);
+  });
+
+  it('keeps the app of a key when no app is left on the remote', async () => {
+    const red = { action: 'open_app', app: 'doom' };
+    setup({ installed: [], opensApps, map: { activities: { '-1': { Red: red } } } });
+    await ready();
+    await userEvent.click(key('Red'));
+    const editor = await screen.findByRole('dialog');
+    expect(within(editor).getByLabelText('Action type')).toHaveValue('open_app');
+    const app = within(editor).getByRole('combobox', { name: 'App' });
+    expect(app).toHaveValue('doom');
+    expect(optionsOf(app)).toEqual(['doom (not on this remote)']);
+  });
+
+  it('names the app of a key by its name, also in place of which a key does nothing', async () => {
+    const red = { action: 'open_app', app: 'roon' };
+    setup({ installed: onRemote, opensApps, map: { activities: { '-1': { Red: red } } } });
+    await ready();
+    expect(key('Red')).toHaveAccessibleName('Red: Open an app: Roon (Set here)');
+    await pickActivity('Watch TV');
+    expect(key('Red')).toHaveAccessibleName('Red: Open an app: Roon (Inherited)');
+    await userEvent.click(key('Red'));
+    expect(typesOf(await screen.findByRole('dialog'))).toContain(
+      'Nothing (instead of Open an app: Roon)',
+    );
+  });
+
+  it('offers no app for a held screen button', async () => {
+    const lights = { ...ampMute, label: 'Lights' };
+    setup({
+      installed: onRemote,
+      opensApps,
+      activity: '100',
+      map: { activities: { '100': { screen_buttons: [lights] } } },
+    });
+    await ready();
+    await userEvent.click(screen.getByRole('button', { name: 'More for Lights' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Long and double press' }));
+    const editor = await screen.findByRole('dialog', { name: /Lights/ });
+    expect(typesOf(editor)).not.toContain('Open an app');
   });
 
   it('says that the app of an activity is not on the remote', async () => {

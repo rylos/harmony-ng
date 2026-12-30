@@ -11,6 +11,8 @@ extern volatile sig_atomic_t g_wake_requested;
 extern char g_timezone_str[64];
 
 void set_backlight_level(int level);
+int btn_backlight_raw(int level);
+void update_btn_backlight(bool screen_on);
 bool is_remote_docked(void);
 bool remote_gyro_wake_allowed(void);
 /* A motion event read at now_boot_ms (get_boot_ms()) wakes the screen: not in the first 2 s after a

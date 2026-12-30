@@ -434,11 +434,14 @@ fn copy_noclobber(src: &Path, dst: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn publish_part(part: &mut PathBuf, final_path: &Path) -> io::Result<()> {
+pub(crate) fn publish_part_with<F>(part: &mut PathBuf, final_path: &Path, link: F) -> io::Result<()>
+where
+    F: FnOnce(&Path, &Path) -> io::Result<()>,
+{
     // Hard link guarantees no-replace publication on POSIX/NTFS.
     // On filesystems without hard links (such as exFAT), fall back to
     // create_new + copy + sync_all.
-    match fs::hard_link(&*part, final_path) {
+    match link(&*part, final_path) {
         Ok(()) => {}
         Err(err)
             if matches!(
@@ -453,6 +456,10 @@ fn publish_part(part: &mut PathBuf, final_path: &Path) -> io::Result<()> {
     let _ = fs::remove_file(&*part);
     part.clear();
     Ok(())
+}
+
+pub(crate) fn publish_part(part: &mut PathBuf, final_path: &Path) -> io::Result<()> {
+    publish_part_with(part, final_path, |src, dst| fs::hard_link(src, dst))
 }
 
 /// The first failed step wins. Never turn a disconnected channel into an

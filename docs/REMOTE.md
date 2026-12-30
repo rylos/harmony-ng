@@ -122,6 +122,8 @@ back from a build that crashes or hangs:
   while `remote_ui` crashes. Deploy a working build with `deploy_remote.py`.
 - **Serial console**: `remote/bootstrap_serial.py` (above) installs SSH and the boot script over the
   serial pad.
+- **A configuration that locks you out** (touchscreen off, no-screen mode): hold `Exit` and `Menu`
+  for 10 s (Settings, System, "Rescue keys"). This needs a running `remote_ui`.
 - **Hardware factory reset**: hold `Menu` and `Off` for about 20 s (FIRST_INSTALL_REMOTE.md,
   section 7). It removes the Harmony-NG files and returns the remote to stock; root it again with
   `setup_remote.py`.
@@ -143,7 +145,8 @@ and from then on 300 s before the next one.
   (start with the screen off), `--pair` (start pairing), `--no-screen`. The supervisor passes none.
 - **Signals**: `SIGUSR1` wakes the screen, `SIGUSR2` blanks it and suspends at once (on battery).
 - **Trigger files** (checked in every round of the main loop, then deleted): `/tmp/trigger_wake`
-  wakes the screen, `/tmp/trigger_rf_pair` starts pairing, `/tmp/trigger_rf_unpair` unpairs.
+  wakes the screen, `/tmp/trigger_rf_pair` starts pairing, `/tmp/trigger_rf_unpair` unpairs
+  once the Hub confirms it.
   `/data/force_sync` makes the next start of `remote_ui` ask the Hub for a full config push.
 - **Hardware watchdog**: `remote_ui` opens `/dev/watchdog` and writes to it every 5 s, from the
   main loop and the power thread. The driver resets the remote after 10 s without a write and cannot
@@ -157,7 +160,7 @@ and from then on 300 s before the next one.
   lost at a reboot (see the flight recorder below).
 - **Files in `/data`**: `remote_settings.conf` (the settings, one `key=value` per line: `touch`,
   `physical_nav` (how the remote finds its navigation keys: `0` none, `1` the default keys everywhere, as the former switch, `2` per activity from the Hub), `cap_buttons`, `haptic` (vibration length in ms, `0` off), `touch_sens`, `gyro`, `deep_standby` (`-1` at once,
-  `0` never, or 15, 30, 60, 120, 240 minutes), `btn_backlight`, `clean_wake`, `night_start`, `night_end`,
+  `0` never, or 15, 30, 60, 120, 240 minutes), `btn_backlight`, `btn_backlight_level` (`1` to `5`), `clean_wake`, `night_start`, `night_end`,
   `timeout`, `brightness`, `no_screen`, `log_level`, `debug_logging`, `confirm_act`, `slot`,
   `language`, `theme`, `prefer_theme_icons`, `snap_rows`, `layout` (`theme`, `list`, `grid`, `carousel`), `order` (`yours`, `used`),
   `clock_format` (`0` 24-hour, `1` 12-hour), `tz`), `remote_rf_config.json` (the config the Hub pushed), `remote_activity_usage.conf` (for
@@ -361,7 +364,9 @@ The remote can be operated **100% via physical buttons**, allowing full control 
 ### Navigation keys, per activity
 Six screen actions can each be given a physical key: **Up**, **Down**, **Left** (the previous page), **Right** (the next page), **Select** and **Back**. They are set per activity, and for Off (no activity running), in the button map of the web app (**Settings**, **Remotes**, **Button map**, section **Navigation keys**; `navKeys` of the activity in the remote map, docs/API.md 7.6). Any hard key of the remote can do one, the D-pad and OK included; Off and the two capacitive keys under the screen cannot. A key with an action drives the screen while that activity runs (in Off, while none runs) and never reaches the Hub there; in every other activity it is a key like the others. An activity without navigation keys sends all its keys to the Hub. With any navigation key set, the home layout is the list.
 
-**Without the touchscreen** (`touch=0`) every activity and Off need all six: the button map shows what is missing and does not save until it is set, and **Use the default keys** fills the empty ones with the keys below. A remote that still finds an action without a key there (a map saved elsewhere) uses the key below for it, unless another action has that key. The same applies in the **SETTINGS** and **PAIRING** views with touch on, where `Back` (`KEY_BACK`) also goes back when no action has it. The Harmony Ultimate (2013) and Touch have none of the keys below: give their activities other keys, such as the D-pad, OK and Back.
+**Without the touchscreen** (`touch=0`) every activity and Off need all six: the button map shows what is missing and does not save until it is set, and **Use the default keys** fills the empty ones with the keys below. A remote that still finds an action without a key there (a map saved elsewhere, a key this model does not have, one key for two actions) uses the key below for it. If the remote lacks that key or another action has it, it uses the D-pad key of the action (OK for Select, `Back` for Back), or else another free one of these six. So with touch off every action always has a key. The Harmony Ultimate (2013) and Touch have none of the keys below: without navigation keys of their own, the D-pad, OK and Back drive the screen and do not reach the Hub.
+
+The **SETTINGS**, **PAIRING** and **NOT PAIRED** views fill the empty actions the same way with touch on. There the D-pad, OK and Back also work beside the configured keys, unless one of them has another action.
 
 The default keys are the ones of the former **Physical Button Nav** switch, the rocker and the home control keys around the D-pad:
 
@@ -408,12 +413,13 @@ Every device configured on the Hub can be controlled directly, without starting 
 - **First start**: after the update, a card names the Activities, Devices and Off keys once; any key or tap dismisses it.
 - **Hub Device Browser**: Selecting a device lists all of its commands (6 per page) for touch execution, below the device's name. A remote that reports `RF_CAP9_DEVICE_ICONS` draws an entry's icon (its own, else its command's), centres the icon alone with **Icon only**, and asks first with **Confirm** (`RF_MSG_DEVICE_CMD_ICONS`, docs/HARMONY_RF_PROTOCOL.md); an entry without Confirm still repeats while held. It keeps them in its config file as `devices[].command_icons`, a list of `[cmd_idx, icon_id, flags]`; a file saved before has no such key and loads as before.
 - **Home Assistant devices**: the devices exported to the Hub ([HOME_ASSISTANT.md](HOME_ASSISTANT.md)) are under the **Home Assistant** row of the Device Browser, in groups by type (Light, Cover...) or by area. The last row of the groups, **Group by area** or **Group by type**, switches between the two; the remote keeps the choice over a restart. On a device's page a button or a switch sends on a tap. The sliders come first, unless the device has an on-screen button list of its own in the web app (Settings > Remotes): then the page keeps that list's order. A slider shows its value, in percent left of the track: drag sideways anywhere on it and the value goes out when the finger lifts, while a tap on it does nothing. The 40 pixels at the left edge stay the swipe that goes back (the track starts after them, so the knob is never there), and one drag raises a volume by at most 30 %. A light's white and colour are sliders too, drawn as a band of the colours they can take: left of the first stands its temperature in kelvin, or its name while the light shows a colour, and left of the second **RGB**. The knob is on the one the light shows now, and dragging on the other switches to it. A thermostat's target has a **-** and a **+** with the temperature between them, and the room's under it: each press is one step, and the remote sends the target a second after the last press. A tap on a select opens the list of its options. With the keys, `OK` raises a slider by 25 % (a volume by 5 %), goes to the next of twelve colours, raises a thermostat's target by one step or takes a select's next option. **Confirm**, icons and **Icon only** work as on any device's page, but a slider or a select has no icon. While Home Assistant is not connected the rows are grey and nothing is sent; the icon of a device that is off is grey. The icons of the **Home Assistant** row and of each type are chosen in the web app, under a remote's settings (**Home Assistant icons (all remotes)**), and are the same on every remote; a device's own icon goes before its type's.
+- **Plugin devices with sliders or selects** ([PLUGINS.md](PLUGINS.md#sliders-and-selects-kind)) have the same sliders and option lists on their page. They stay among the other devices, and work while Home Assistant is not connected. A value the device never confirmed has a `~` before it: `~21.5 °C`, `Mode: ~Cool`. While no value is known, **-** and **+** send nothing.
 - **Physical Button Control in Device Browser**: When viewing any device in the Hub Device Browser, physical remote button presses (Volume, Mute, D-pad, Play/Pause, Channel, etc.) automatically transmit the target device ID to the Hub.
 - **Hub Mapping & Auto-Fallback**:
-  - The button map in the web app (**Settings**, **Remotes**, **Button map**) has a **Set the keys for** choice (**Activity**, **Device** or **Key layer**; `Per Activity` and `Per Device (Device Browser)` in the legacy web UI) to configure custom physical button actions per device.
+  - The button map in the web app (**Settings**, **Remotes**, **Button map**) has a **Set the keys for** choice (**Activity**, **Device** or **Key layer**) to configure custom physical button actions per device.
   - If a physical button is not explicitly mapped for a device, the Hub automatically matches standard button names (e.g. `VolumeUp`, `Mute`, `Play`, `DirectionUp`, `Select`) against available device commands in `devices.json`.
   - The home control keys (`Ha1` to `Ha4` and the rocker) keep working on a device's page: one the page has no entry for, and the device no command of that name, does what it does outside the Device Browser. The page's own entry comes first and is sent as it is stored, so it can hold another device's command (the short press of any other key always goes to the page's device); **None** in the button map stores one that keeps the key quiet there. A key with **Confirm** in the activity's mapping does nothing on a device's page, since the remote asks there only for the page's own keys.
-  - Outside the Device Browser a key uses the running activity's mapping. A key that activity does not map (or any key while nothing runs) uses the map's `-1` (all off) entry, then a `default` entry, then the map's only activity when it has exactly one. With several activities and none of those entries, the key does nothing: with everything off, a map without a `-1` entry sends nothing for ordinary hard keys, and an activity key of a Companion or Smart Control (`WatchTVActivity`, `MusicActivity`, `MovieActivity`) bound in one activity's entry starts nothing from Off or from the other activities. `Off` (`PowerOffActivity`) always works, and the activity and Off keys of a touchscreen remote are not affected. Keys that must work in every activity and with everything off (Companion activity keys, volume) belong under **Off / Idle (Default)** in the button map (`-1`). The "only activity" counts the non-empty entries in the map, not the activities on the Hub.
+  - Outside the Device Browser a key uses the running activity's mapping. A key that activity does not map (or any key while nothing runs) uses the map's `-1` (all off) entry, then a `default` entry, then the map's only activity when it has exactly one. With several activities and none of those entries, the key does nothing: with everything off, a map without a `-1` entry sends nothing for ordinary hard keys, and an activity key of a Companion or Smart Control (`WatchTVActivity`, `MusicActivity`, `MovieActivity`) bound in one activity's entry starts nothing from Off or from the other activities. `Off` (`PowerOffActivity`) always works, and the activity and Off keys of a touchscreen remote are not affected. Keys that must work in every activity and with everything off (Companion activity keys, volume) belong under **Off / Idle (default)** in the button map (`-1`). The "only activity" counts the non-empty entries in the map, not the activities on the Hub.
 - **Shortened Device IDs**: Device IDs are automatically migrated and shortened (`"1"`, `"2"`, ...) across all config files, freeing RF payload space for longer device names. Names longer than the list chunk holds arrive in `RF_MSG_NAME_TAIL_CHUNK` frames, up to 39 UTF-8 bytes (whole code points).
 - To go **back**, tap the device heading, swipe left to right or use the Back or Prev Tab key. Returning from commands restores the previous list position. At the root device list, going back goes to the page before it in the status bar's dots: the favourites, else the number pad, else the running activity's commands; the activity list when none is running.
 
@@ -462,6 +468,7 @@ Tap the page heading, swipe left to right or press Back to return to the categor
   - `OFF`: Keypad white LEDs disabled.
   - `ON`: Keypad LEDs illuminated while screen is awake.
   - `NIGHT`: Keypad LEDs follow **Night starts** and **Night ends** under **Display → Theme**.
+- **`Key Backlight Level`**: `[ LVL 1 ]` to `[ LVL 5 ]`. How bright the keypad LEDs are while they are lit; `5` is full brightness.
 - **`Text size`**: `[ NORMAL ]`, `[ LARGE ]` or `[ X-LARGE ]`, for the text of the whole UI. A theme with its own large fonts uses them; otherwise (Classic) the remote scales its font. Kept by the Hub as `fontSize` (`normal`, `large`, `xlarge`) of the remote settings. A Hub without this release leaves the remote's own Font Size and Number Pad as they are.
 - **`Home Layout`**: `[ THEME ]` (the theme's layout), `[ LIST ]`, `[ GRID ]` or `[ CAROUSEL ]` (one activity per page, dragged sideways — with two or more activities, sideways swipes page between activity cards rather than opening commands; tap a card to open or start it). Shows `[ LIST ]` while the button map has navigation keys.
 - **`Clean Wake`**: `[ OFF ]` (default) or `[ ON ]`. Whether the panel stays powered while the screen is off; takes effect from the next blank.
@@ -509,7 +516,7 @@ settings does not restore the schedule. The schedule itself uses no extra RF fie
 
 ### 3. Controls
 - **`Touchscreen`**: `[ ON ]` or `[ OFF ]`.
-  - When `OFF`, the Synaptics Clearpad input device is ignored, and the remote operates exclusively via physical buttons: the navigation keys of each activity drive the screen, the default keys for any action without one (see "Navigation keys, per activity").
+  - When `OFF`, the Synaptics Clearpad input device is ignored, and the remote operates exclusively via physical buttons: the navigation keys of each activity drive the screen, the default keys or the D-pad, OK and Back for any action without one (see "Navigation keys, per activity").
 - **`Capacitive Buttons`**: `[ ON ]` or `[ OFF ]`: the two touch keys below the display.
 - **`Touch Sensitivity`**: `[ LOW ]`, `[ NORMAL ]`, `[ HIGH ]`. Adjusts tap slop tolerances and swipe thresholds.
 - **`Vibration`**: `[ OFF ]` (default), `[ 20 ms ]`, `[ 40 ms ]` or `[ 80 ms ]`; each tap on the row steps to the next length and gives one pulse of it. A pulse of the vibration motor when an on-screen button sends a command (an activity, a command of a device or of the running activity) and on the two capacitive keys below the display; menus, swipes and the hard keys give none. A key or on-screen button with a long press also gives one when the long press fires, so it can be let go: the Hub recognises the long press and tells the remote (`RF_MSG_KEY_FEEDBACK`, docs/HARMONY_RF_PROTOCOL.md 5.2), which needs this version or newer on both. The remote has a TI DRV2605 driving an LRA motor: `remote_ui` writes the driver's timed command to `/dev/drv2605` (`03`, then the length in ms, little endian), which returns at once.
@@ -535,8 +542,10 @@ settings does not restore the schedule. The schedule itself uses no extra RF fie
 ### 5. System
 - **`RF Pairing & Link`**: `[ LINKED ]` or `[ OPEN ]`.
   - Opens CC2544 pairing management: inspect remote address, paired Hub address, request pairing, or unpair. The confirmation prompt places Cancel under the original button and selects it for the OK key. Choose the separate erase action to unpair.
-  - On a remote that is not paired, holding **`Exit`** and **`Menu`** for 3 s opens this page and starts the pairing, without the touchscreen.
+  - On a remote that is not paired, holding **`Exit`** and **`Menu`** for 3 s opens this page and starts the pairing, without the touchscreen. In no-screen mode, holding them on to 10 s ends the pairing and turns the screen on, as the rescue keys do.
+  - **Rescue keys**: on a paired remote, holding **`Exit`** and **`Menu`** for 10 s opens Settings, whatever is on the screen and also without a Hub. It turns the touchscreen and the capacitive buttons on and the no-screen mode off, and stores that; a remote that started without a screen restarts its software, then hold the keys again to open Settings. The pairing, activities and button map stay. No setting or key binding changes these keys. Until the hold ends, the two keys also do their normal job at the Hub. While the remote is updated, the rescue waits for the end of the update. The Hub keeps its own copy of these settings. When it was out of reach during the rescue, its next push can turn the touchscreen and the capacitive buttons off, or the no-screen mode on, again: change them there too.
   - `Remote RF: [ NO RADIO, error N ]`: the radio's device (`/dev/rfspi`) did not open in 3 s at the start of `remote_ui`, so the remote cannot pair; `N` is the Linux error number, also in the log.
+  - **Unpair**: the remote asks the Hub for up to 5 s and deletes the pairing only once the Hub has confirmed. Without an answer it stays paired and offers `Try again` and `Unpair anyway`, which asks once more: the Hub then still lists the remote until you unpair it there too. An unpair does not start during a config sync or an update.
 - **Debug log** enables verbose power and RF logging to `/tmp/power_debug.log`. The file lives in RAM until reboot. The Hub can set the option in a settings push. The remote omits it from its settings backup.
 - **`Clock`**: `24h` (default) or `12h`. With `12h` the status bar shows `9:30` or `11:59` (no leading zero and no AM/PM, so it fits the same slot as `00:00`), and Night starts / Night ends on the Theme page show `10 PM` / `7 AM`. A local key of the remote (`clock_format`, 0 or 1, in `/data/remote_settings.conf`): the Hub does not keep or push it, and the RF protocol is unchanged.
 - **Learn infrared** learns a code of another remote with the remote's IR receiver (Linux 6.18 remotes with `/data/ir/rx_format`, see below; elsewhere the row is muted and opens a notice). Press the key, then press it again: two presses with the same first frame are accepted. **Send** tries the code from the remote's emitter. **Save to Hub** puts it in the Hub's inbox (`GET /api/ir-learned`), and the web UI's Learn tab offers it for a command. Without a Hub link the code waits in `/data/ir/learned_pending.txt` and goes out when the Hub is back.
@@ -624,6 +633,7 @@ Host: 192.168.1.20:8089
   "touchSensitivity": 2,
   "remoteMode": 0,
   "btnBacklight": 1,
+  "btnBacklightLevel": 5,
   "nightStart": 22,
   "nightEnd": 7,
   "usbEth": false
@@ -647,6 +657,7 @@ Content-Type: application/json
   "navToggleMode": 1,
   "confirmActivity": true,
   "btnBacklight": 2,
+  "btnBacklightLevel": 5,
   "nightStart": 23,
   "nightEnd": 6,
   "usbEth": false
@@ -660,7 +671,7 @@ Content-Type: application/json
 }
 ```
 
-The POST replaces the stored settings; it does not merge. A field that is left out takes its default: `touchEnabled`, `confirmActivity`, `usbEth`, `debugLogging` and `noScreen` off, `gyroEnabled` and `capButtonsEnabled` on, `brightness` 2, `timeout` 10, `touchSensitivity` 2, `btnBacklight` 2, `nightStart` 22, `nightEnd` 7, `language` `en`. So send the whole object, as read with the GET. Besides the fields shown, the object carries `language` (`en`, `de`, `fr`, `nl`, `es`, `it`), `theme`, `layout`, `noScreen` and `debugLogging`, and each field also under a snake_case name (`touch`, `cap_buttons`, `gyro`, ...), which the POST accepts as well. The answer is `saved_and_pushed` even when the remote did not acknowledge the push (asleep or out of range); the Hub then keeps a pending note and the remote gets the settings with its next config push.
+The POST replaces the stored settings; it does not merge. A field that is left out takes its default: `touchEnabled`, `confirmActivity`, `usbEth`, `debugLogging` and `noScreen` off, `gyroEnabled` and `capButtonsEnabled` on, `brightness` 2, `timeout` 10, `touchSensitivity` 2, `btnBacklight` 2, `nightStart` 22, `nightEnd` 7, `language` `en`. Only `btnBacklightLevel` keeps its stored value (5 when nothing is stored). So send the whole object, as read with the GET. Besides the fields shown, the object carries `language` (`en`, `de`, `fr`, `nl`, `es`, `it`), `theme`, `layout`, `noScreen` and `debugLogging`, and each field also under a snake_case name (`touch`, `cap_buttons`, `gyro`, ...), which the POST accepts as well. The answer is `saved_and_pushed` even when the remote did not acknowledge the push (asleep or out of range); the Hub then keeps a pending note and the remote gets the settings with its next config push.
 
 ### Bidirectional RF Protocol Synchronization
 The Hub and the remote keep the settings in step with two frames (byte layouts in

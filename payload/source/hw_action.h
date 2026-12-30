@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "cJSON.h"
+#include "media_control.h"
 #include "key_trace.h"
 #include "state_rule.h"
 #include <unistd.h>
@@ -165,7 +166,8 @@ int hw_ir_code_encodes(const char *code);
  */
 #define HW_HOLD_BEAT_MS 300
 /* hub_btstack releases a held key by itself after HOST_KEY_HOLD_MAX_MS (bt_hid.c): keep the two equal */
-#define HW_HOLD_MAX_MS 10000
+#include "harmony_limits.h"
+/* HW_HOLD_MAX_MS lives in harmony_limits.h. */
 
 typedef struct {
     int active;
@@ -367,10 +369,6 @@ int hw_device_command_kind(const char *target, int match_mode, const char *comma
 int hw_device_command_never_ir(const char *target, int match_mode,
                                const char *command_id, const char *command,
                                const char *transport, const char *plugin_id);
-/* Where a command of a plugin device goes: 1 with the plugin's id and the code its manifest entry
- * has (keyCode, else raw, else PLUGIN:<id>:<name>), 0 for a sequence and every other command */
-int hw_command_plugin_code(const cJSON *dev, const cJSON *cmd, char *plugin_id, size_t id_size,
-                           char *code, size_t code_size);
 /* 1 when value fits the command's "range" (or the command has none) */
 int hw_command_value_in_range(const cJSON *cmd, int value);
 /* 1 when the device's command (exact name, any case) is a plugin command with a range, so a
@@ -489,6 +487,11 @@ void hw_bt_step_key(const char *device_id, const char *addr, const char *inst);
  */
 int hw_plugin_command_send(const char *plugin_id, const char *dev_id, const char *dev_name,
                           const char *command, int action, int value, const cJSON *config);
+#if HARMONY_NOW_PLAYING_V2
+/* Sends a marked standard media control datagram (adds "control": control alongside "command"). */
+int hw_plugin_media_control_send(const char *plugin_id, const char *dev_id, const char *dev_name,
+                                 const char *control, int action, int value, const cJSON *config);
+#endif
 /* Copies the request id ("id") of the last plugin command sent by the calling thread into out
  * (empty string if none was sent in the last hw_device_command_send* call). */
 void hw_plugin_last_req_id(char *out, size_t out_sz);

@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "harmony_limits.h"
 #include "plugin_mgr.h"
 #include "plugin_stage.h"
 #include "plugin_defs.h"
@@ -81,11 +82,8 @@ static int is_safe_plugin_id(const char *id) {
 }
 
 /* Download limits. /tmp is RAM (30 MB in total on the Hub, a few MB free) and /data is 5 MB of
- * flash shared with the configuration: the largest published plugin archive is 58 KB. */
-#define FETCH_ARCHIVE_MAX_BYTES (1L * 1024 * 1024)
+ * flash shared with the configuration: the largest published plugin archive is 58 KB. (FETCH_ARCHIVE_MAX_BYTES, harmony_limits.h) */
 #define FETCH_ARCHIVE_MAX_MS    120000
-#define FETCH_FILE_MAX_BYTES    (512L * 1024)
-#define FETCH_SMALL_MAX_BYTES   (256L * 1024)
 #define FETCH_SMALL_MAX_MS      20000
 
 /* A URL handed to wget. URLs come from the network (repositories, manifests) and from API
@@ -229,8 +227,7 @@ static int is_stopped_by_request(const char *plugin_id) {
 /* The plugins hub_daemon started: hub_daemon forks and execs each one itself and keeps its
  * pid. A pid file written by the plugin used to decide what was running and what got killed;
  * a stale one named another process. Only waitpid() on a pid of this table: other threads
- * run system(), and a waitpid(-1) would take their child's status. */
-#define MAX_CHILDREN 16
+ * run system(), and a waitpid(-1) would take their child's status. (MAX_CHILDREN, harmony_limits.h) */
 static struct {
     char id[64];
     pid_t pid;
@@ -245,15 +242,15 @@ static unsigned s_events_wanted; /* the events of all running plugins (atomic) *
 static pthread_mutex_t s_kids_lock = PTHREAD_MUTEX_INITIALIZER;
 
 /* In-memory plugin metadata cache so key-path lookups (on_demand, enabled) never read flash.
- * Refreshed on init, install/update, enable/disable, and uninstall. Leaf lock only. */
-#ifndef MAX_PLUGIN_META
-#define MAX_PLUGIN_META 64
-#endif
+ * Refreshed on init, install/update, enable/disable, and uninstall. Leaf lock only. (MAX_PLUGIN_META, harmony_limits.h) */
 typedef struct {
     char id[64];
     int on_demand;
     int enabled;
     int runnable; /* built for this Hub, and its program is there */
+#if HARMONY_NOW_PLAYING_V2
+    int media_source; /* manifest "capabilities" contains "media_source" */
+#endif
 } plugin_meta_t;
 static plugin_meta_t s_meta[MAX_PLUGIN_META];
 /* the sliders and selects of the plugin in the same slot of s_meta (cmd_controls_of_manifest()),
@@ -439,8 +436,7 @@ static int tracked_group(pid_t pgid) {
 #define PLUGIN_TERM_GRACE_S 8
 #endif
 
-/* Plugin processes no slot tracks that were sent SIGTERM, and when the SIGKILL is due */
-#define MAX_LEFTOVERS 32
+/* Plugin processes no slot tracks that were sent SIGTERM, and when the SIGKILL is due (MAX_LEFTOVERS, harmony_limits.h) */
 static struct {
     pid_t pid;
     time_t kill_at;
@@ -776,6 +772,18 @@ static int meta_read_disk(const char *id, plugin_meta_t *m, cJSON **controls) {
         m->on_demand = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "on_demand")) ? 1 : 0;
         m->runnable = platform_ok(manifest_platform(root)) && access(exe, X_OK) == 0;
     }
+#if HARMONY_NOW_PLAYING_V2
+    const cJSON *caps = cJSON_GetObjectItemCaseSensitive(root, "capabilities");
+    if (cJSON_IsArray(caps)) {
+        const cJSON *ci = NULL;
+        cJSON_ArrayForEach(ci, caps) {
+            if (cJSON_IsString(ci) && ci->valuestring && strcmp(ci->valuestring, "media_source") == 0) {
+                m->media_source = 1;
+                break;
+            }
+        }
+    }
+#endif
     if (controls) *controls = cmd_controls_of_manifest(root, id);
     cJSON_Delete(root);
     return 0;
@@ -927,6 +935,26 @@ int plugin_mgr_is_on_demand(const char *plugin_id) {
     plugin_meta_t m;
     return meta_get(plugin_id, &m) && m.on_demand;
 }
+
+#if HARMONY_NOW_PLAYING_V2
+int plugin_mgr_is_media_source(const char *plugin_id) {
+    plugin_meta_t m;
+    return meta_get(plugin_id, &m) && m.media_source;
+}
+
+int plugin_mgr_get_media_sources(char ids[][64], int max_ids) {
+    if (!ids || max_ids <= 0) return 0;
+    int n = 0;
+    pthread_mutex_lock(&s_meta_lock);
+    for (int i = 0; i < MAX_PLUGIN_META && n < max_ids; i++) {
+        if (s_meta[i].id[0] && s_meta[i].enabled && s_meta[i].media_source) {
+            snprintf(ids[n++], 64, "%s", s_meta[i].id);
+        }
+    }
+    pthread_mutex_unlock(&s_meta_lock);
+    return n;
+}
+#endif
 
 static int meta_is_enabled(const char *plugin_id) {
     plugin_meta_t m;
@@ -1912,10 +1940,7 @@ static void delete_dir_recursive(const char *dir_path) {
     rmdir(dir_path);
 }
 
-/* Space kept free on /data for the configuration: an install that leaves less is refused */
-#ifndef PLUGIN_FLASH_RESERVE
-#define PLUGIN_FLASH_RESERVE (256ULL * 1024)
-#endif
+/* Space kept free on /data for the configuration: an install that leaves less is refused (PLUGIN_FLASH_RESERVE, harmony_limits.h) */
 
 /* a host test points these at /proc (0 blocks, like ramfs) and a meminfo file of its own */
 #ifndef PLUGIN_TMP_STATFS_PATH
@@ -2273,7 +2298,6 @@ void plugin_mgr_shutdown(void) {
 /* Restarts of a plugin that keeps dying: 20 s, 40 s, ... up to 5 min apart */
 #define WD_SLOTS 16
 #define WD_MAX_DELAY_S 300
-#define PLUGIN_LOG_MAX_BYTES (256 * 1024)
 static struct {
     char id[64];
     int restarts;
@@ -2331,10 +2355,7 @@ void plugin_mgr_tick(void) {
     closedir(d);
 }
 
-/* Safety runtime cap for on-demand plugins (overridden in host tests) */
-#ifndef PLUGIN_ON_DEMAND_MAX_RUN_S
-#define PLUGIN_ON_DEMAND_MAX_RUN_S 120
-#endif
+/* Safety runtime cap for on-demand plugins (overridden in host tests) (PLUGIN_ON_DEMAND_MAX_RUN_S, harmony_limits.h) */
 
 void plugin_mgr_watchdog_tick(void) {
     DIR *d = opendir(HARMONY_PLUGINS_DIR);
@@ -2899,8 +2920,7 @@ static int check_sha256(const char *path, const char *want, char *err_msg, size_
 }
 
 /* /tmp is RAM: an unpack that leaves less than this free has taken hub_rf and hub_daemon
- * down with it (OOM killer) */
-#define TMP_RAM_MARGIN (2ULL * 1024 * 1024)
+ * down with it (OOM killer) (TMP_RAM_MARGIN, harmony_limits.h) */
 
 static int pm_fail(char *err, size_t cap, const char *why) {
     if (err) snprintf(err, cap, "%s", why);

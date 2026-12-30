@@ -184,7 +184,7 @@ test('goes from one remote to the next in the same activity, asking about unsave
   const editor = page.getByRole('dialog', { name: /Guide/ });
   await editor.getByLabel('Action type').selectOption('activity_stop');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('button', { name: 'Brighter' }).click();
+  await page.getByRole('button', { name: 'Brighter', exact: true }).click();
 
   await tab('Companion').click();
   const leave = page.getByRole('alertdialog');

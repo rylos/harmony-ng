@@ -52,7 +52,7 @@ interface RoleSpec {
 
 /**
  * The keys a remote is made of, with the commands each looks for, in the order the legacy remote
- * engine fills its default layout (android-app/src/remote/engine_base.js `generateDefaultLayout`):
+ * engine fills its default layout:
  * a command is given to the first key that finds it, so `Exit` is Back's only on a device without
  * `Back`, and a lone `PlayPause` is Play's.
  */

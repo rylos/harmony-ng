@@ -112,7 +112,7 @@ tar -xJf mips32--uclibc--stable-2026.08-1.tar.xz -C build/toolchains/
 #    hub_btstack, and the deploy then installs no Bluetooth daemon). Fetches BTstack with git.
 ./build/compile_all.sh
 
-# 2. Build the web app (app/ui) and the legacy web UI (android-app/) into payload/www. Installs
+# 2. Build the web app (app/ui) and remote renderer assets into payload/www. Installs
 #    the npm packages when they are missing (deploy_hub.py runs the same build again itself, so
 #    npm is needed in any case; the web app needs Node ^22.22.2, ^24.15.0 or >=26)
 python3 build/build_webui.py
@@ -281,7 +281,7 @@ switches to the Linux 6.18 system with `python tools/install_kernel6.py <YOUR_HU
 itself at the end. `deploy_hub.py` refuses a Hub on the stock kernel: its binaries need the 6.18
 system and do not start there.
 
-On a Hub that runs the 6.18 system, the deployment script pushes `hub_daemon`, the web app, the legacy web UI and the
+On a Hub that runs the 6.18 system, the deployment script pushes `hub_daemon`, the web app and the
 scripts:
 
 ```bash
@@ -297,7 +297,7 @@ While an update or the restart after it runs on the Hub, the script deploys noth
 
 Add `--dry-run` (or `-n`) to see what a deployment would change without changing anything: it reads the Hub's checksums, lists the files it would upload or purge and the steps it would run (backup, service stop, restart or reboot), and leaves the Hub and the local tree as they are. It does not build the web UI; from the repository it compares the files already in `payload/www`.
 
-Other options: `--icon-archive` (uploads the full Logitech icon archive and keeps it on the Hub; without it the Hub keeps only the stock icons in use, as single files, and removes the archive), `--no-icons` (no question about building `icons.tar.gz`, so no build from a remote's backup or a `.hfw2` on this computer and no download of Logitech's remote firmware; Hub icons are left as they are, and an existing `icons.tar.gz` is still deployed), `--key <file>` or `-k` (the SSH private key; default: the file named by `$SSH_KEY`, else the newest `~/.ssh/harmony_owner_*` key), `--user`, `--webui-only` (uploads only the web UI: no backup, no service stop or restart; the Hub serves the new files at once), `--reboot` (reboots the Hub instead of restarting the services), `--no-backup`, `--stage-remote-ota` (copies a local `remote_ui.ota.gz` to `/tmp/remote_ui.ota.gz` on the Hub, in RAM, as the image for a remote update) and `--dev-btstack` (from a git checkout only: installs `build/output/hub_btstack_dev`, the Bluetooth daemon built with the BTstack info logs; with `touch /data/harmony/bt_packet_dump.conf` and a restart it also logs the packets. A release build logs packets and errors only. A crash line of the dev build resolves with `build/output/hub_btstack_dev.debug`; a later deploy without the option puts the release build back. Each GitHub release also carries `hub_btstack_dev_v<version>.tar.gz` with the dev build and both `.debug` files of that release). From a git checkout the deploy builds the web UI (`android-app/` and `app/ui/`) itself, so `npm` must be installed; the packages are installed when missing.
+Other options: `--icon-archive` (uploads the full Logitech icon archive and keeps it on the Hub; without it the Hub keeps only the stock icons in use, as single files, and removes the archive), `--no-icons` (no question about building `icons.tar.gz`, so no build from a remote's backup or a `.hfw2` on this computer and no download of Logitech's remote firmware; Hub icons are left as they are, and an existing `icons.tar.gz` is still deployed), `--key <file>` or `-k` (the SSH private key; default: the file named by `$SSH_KEY`, else the newest `~/.ssh/harmony_owner_*` key), `--user`, `--webui-only` (uploads only the web UI: no backup, no service stop or restart; the Hub serves the new files at once), `--reboot` (reboots the Hub instead of restarting the services), `--no-backup`, `--stage-remote-ota` (copies a local `remote_ui.ota.gz` to `/tmp/remote_ui.ota.gz` on the Hub, in RAM, as the image for a remote update) and `--dev-btstack` (from a git checkout only: installs `build/output/hub_btstack_dev`, the Bluetooth daemon built with the BTstack info logs; with `touch /data/harmony/bt_packet_dump.conf` and a restart it also logs the packets. A release build logs packets and errors only. A crash line of the dev build resolves with `build/output/hub_btstack_dev.debug`; a later deploy without the option puts the release build back. Each GitHub release also carries `hub_btstack_dev_v<version>.tar.gz` with the dev build and both `.debug` files of that release). From a git checkout the deploy builds the web app (`app/ui/`) and remote renderer assets itself, so `npm` must be installed; the packages are installed when missing.
 
 **A second-hand Hub**: the first deployment brings the Logitech setup already on the Hub (its
 devices and activities) into Harmony-NG, and names the activities it brings in. When they are
@@ -318,7 +318,7 @@ The installer automatically:
 1. Validates available flash memory before writing.
 2. Installs `hub_daemon` (Hub micro-daemon) to `/data/harmony/bin/`.
 3. Deploys the startup scripts, and the rescue BusyBox of the fallback boot to `/cache/kernel6` (`bin/busybox` of a git checkout, the `LINK=static` build; `tools/bin/busybox` of the release bundle).
-4. Deploys the legacy web UI to `/cache/www/` and the web app to `/cache/www/app/`.
+4. Deploys the web app to `/cache/www/app/` and its shared files to `/cache/www/assets/`.
 5. **Device and activity icons**: when the icon archive is not built yet (`icons.tar.gz` in the folder of the release bundle, `build/icons.tar.gz` in a git checkout), the script offers to build it (with no input to read, as in a script, it goes ahead; `--no-icons` skips the question). It takes the 1,350 stock icons from a rooted Harmony remote's backup on this computer when there is one (`backups/remote/*.tar`, written by `setup_remote.py`: `remote/setup_remote.py` in a git checkout, `tools/setup_remote.py` in the release bundle; here or in a `harmony-remote-*` folder next to this one), else it downloads the Elite remote firmware (`remote_111_4.15.330.hfw2`) from Logitech and extracts them (7-Zip must be installed), and stages the archive to `/cache/icons.tar.gz` on the Hub. This happens once, only when the Hub needs it: about a minute after it starts, the Hub copies the stock icons its configuration uses to `/data/harmony/stock_icons` and removes the archive, unless it was deployed with `--icon-archive`. A Hub that already kept its icons gets no archive. When Logitech's update service does not answer it gives up after one 5 s check. Without icons Harmony-NG works as before, with plain icons; put a `.hfw2` in `firmware/` or a remote backup in `backups/remote/` and deploy again to add them.
 6. Restarts the services (`init.sh restart`) and checks with `pidof`, for up to 60 s, that a new `hub_daemon` runs (one that was not running before the restart). When the Hub stops answering over SSH during that wait, it says so. With `--reboot` it reboots the Hub and checks nothing; with `--webui-only` it restarts nothing (only flushes the flash). It requests no API: open `http://<YOUR_HUB_IP>:8089` to check the Hub answers.
 
@@ -430,27 +430,15 @@ With U-Boot-NG the Hub can also run its whole system from a USB stick, powered b
 
 ---
 
-## 5. Accessing the Web App & Android App
+## 5. Accessing the Web App
 
 1. In your browser, navigate to:
    ```text
    http://<YOUR_HUB_IP>:8089
    ```
-   This opens the Hub's web app (`/app/`). The legacy web UI is still at
-   `http://<YOUR_HUB_IP>:8089/index.html`; each one links to the other (in the app: **Settings**,
-   **App**, **About**; in the legacy web UI: **New app** in the header).
-2. Choose the language in **Settings**, **App**, **Language** (the legacy web UI has a language
-   selector in its header).
-3. Download the Android companion app (`harmony-hub-release.apk`) from the [**Releases Page**](https://github.com/Harmony-NG/harmony-ng/releases) to control devices and activities directly from your phone. It still has the legacy interface; the web app also works in the phone's browser.
-4. If authentication is on, log in once in the app. The app does not save your password: it creates a
-   personal access token named "Android app (<phone model>, <date>)" for your account and keeps only
-   that token. Log out in the app deletes the token on the Hub; an admin can also delete it in the
-   token list (**Settings**, **Users and access**, **Access tokens**), where each token shows its owner. A new password
-   does not log the app out: to lock out a lost phone, delete its token there. An operator account
-   can hold 10 tokens; logging in again replaces the app's own token. If the app reports that
-   `config/tokens.json` cannot be read, an admin moves it aside with `POST /api/auth/tokens-reset`
-   (`{"confirm": true}`, see API.md 11.1); every token then has to be created again. The old file
-   stays as `config/tokens.json.bad` until the next reset; delete it over SSH once looked at.
+   This opens the Hub's web app (`/app/`).
+2. Choose the language in **Settings**, **App**, **Language**.
+3. The web app also works in the browser of your phone.
 
 > [!IMPORTANT]
 > **Authentication is off after install.** Until you turn it on, every device on your network is admin on the Hub's API and web UI (port 8089): it can change the configuration, install updates and send any command. Turn it on in the web app: **Settings**, **Users and access**, set up the **Administrator account** (name and password), then switch on **Require sign-in** and confirm with **Turn on**. In the legacy web UI (`/index.html`) it is on the **System** page, **User Accounts & Access Control**. Then use a personal access token for Home Assistant and scripts (`docs/API.md`, section 11). Commands sent over MQTT always run as admin, so the MQTT broker must be protected too (`docs/API.md`, section 8.1), and the Logitech protocol port 8088 (off by default) has no authentication at all.
@@ -493,7 +481,7 @@ To check, run `ls /lib/firmware/` on the Hub over SSH. When the three files are 
 - **From an extracted stock root file system**, or any folder that has the files in `lib/firmware/`: `python tools/install_kernel6.py <hub-ip> --stock-root <folder> --no-deploy` adds the missing ones (it also updates the kernel and system when the Hub's differ from the ones beside the tool), then restart the Hub.
 - **From the backup of the switch, read on the PC**: `python tools/stock_bt_import.py apply <backup-dir> --hub <hub-ip>` reads the files from the stock root file system in the backup (`root.bin`; no other program needed) and copies the missing ones, and any that differ from the backup's, to `/kernel6/firmware` (each as a `.new` file first, checked, then moved). It also adds the stock Bluetooth pairings (below). Restart the Hub afterwards (the tool says so). `python tools/stock_bt_import.py export <backup-dir> --out <folder>` writes the files to a folder instead.
 - **From the backup of the switch, by going back**: this puts the Hub back as it was on the day of the switch, so everything changed since is lost. Keep it first:
-  1. In the web app, download the full backup bundle with its passwords and keys (**Settings**, **Backup**, turn on **Include passwords and keys**, then **Full backup**; the legacy web UI downloads it without them). Keep the file private. It holds the devices, activities, button maps, settings and Bluetooth pairings, not the plugins.
+  1. In the web app, download the full backup bundle with its passwords and keys (**Settings**, **Backup**, turn on **Include passwords and keys**, then **Full backup**). Keep the file private. It holds the devices, activities, button maps, settings and Bluetooth pairings, not the plugins.
   2. Go back to stock: `python tools/rollback_kernel6.py <hub-ip> <backup-dir>`.
   3. Switch again: `python tools/install_kernel6.py <hub-ip>`. It copies the files from the stock system and deploys Harmony-NG.
   4. Restore the bundle in the web app (**Settings**, **Backup**, **Restore**) and install your plugins again.

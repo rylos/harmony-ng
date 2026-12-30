@@ -164,6 +164,8 @@ static const char * const g_remote_strings[STR_COUNT][REMOTE_LANG_COUNT] = {
     { "Timeout", "Display-Timeout", "Delai d'extinction", "Scherm time-out", "Tiempo de espera", "Timeout schermo", "כיבוי המסך" },
     /* STR_BTN_BACKLIGHT */
     { "Key lights", "Tastenbeleuchtung", "Eclairage touches", "Knopverlichting", "Luz de botones", "Retroilluminazione tasti", "תאורת כפתורים" },
+    /* STR_BTN_BACKLIGHT_LEVEL */
+    { "Key light level", "Tastenhelligkeit", "Niveau touches", "Knophelderheid", "Nivel luz botones", "Liv. illum. tasti", "עוצמת תאורת כפתורים" },
     /* STR_NIGHT_START */
     { "Night starts", "Nacht beginnt", "Debut nuit", "Nacht begint", "Inicio noche", "Inizio notte", "תחילת הלילה" },
     /* STR_NIGHT_END */
@@ -256,6 +258,8 @@ static const char * const g_remote_strings[STR_COUNT][REMOTE_LANG_COUNT] = {
 
     /* STR_NOTICE_NAV_MOVED */
     { "Nav moved to bottom buttons", "Nav auf untere Tasten gelegt", "Nav deplacee vers touches bas", "Nav naar onderste knoppen", "Nav movida a botones inferiores", "Nav spostata sui tasti inferiori", "הניווט עבר לכפתורים התחתונים" },
+    /* STR_NOTICE_NAV_DPAD */
+    { "Navigate with D-pad and OK", "Nav mit Steuerkreuz und OK", "Nav avec le pave et OK", "Navigeer met pijltjes en OK", "Navega con las flechas y OK", "Naviga con le frecce e OK", "ניווט עם החצים ו־OK" },
     /* STR_NOTICE_HUB_NOT_CONNECTED */
     { "Hub not connected", "Hub nicht verbunden", "Hub non connecte", "Hub niet verbonden", "Hub no conectado", "Hub non connesso", "אין חיבור לרכזת" },
     /* STR_NOTICE_SYNCING */
@@ -703,6 +707,18 @@ static const char * const g_remote_strings[STR_COUNT][REMOTE_LANG_COUNT] = {
     { "%s page", "%s-Seite", "Page %s", "%s-pagina", "Pagina %s", "Pagina %s", "דף %s" },
     /* STR_MUTED: in place of the volume, short */
     { "Muted", "Stumm", "Muet", "Gedempt", "Silencio", "Muto", "מושתק" },
+    /* STR_UNPAIR_ASKING */
+    { "Waiting for the Hub...", "Warte auf den Hub...", "Attente du Hub...", "Wachten op de Hub...", "Esperando al Hub...", "In attesa dell'Hub...", "ממתין לרכזת..." },
+    /* STR_UNPAIR_NO_ANSWER */
+    { "The Hub did not answer", "Hub antwortet nicht", "Pas de reponse du Hub", "Hub antwoordt niet", "El Hub no responde", "L'Hub non risponde", "הרכזת לא ענתה" },
+    /* STR_UNPAIR_STILL_PAIRED */
+    { "This remote is still paired.", "Noch mit dem Hub gekoppelt.", "Telecommande toujours associee.", "Nog steeds gekoppeld.", "El mando sigue vinculado.", "Il telecomando resta abbinato.", "השלט עדיין מצומד." },
+    /* STR_UNPAIR_STAYS_LISTED */
+    { "The Hub still lists this remote. Remove it there too.", "Der Hub zeigt sie weiter an. Auch dort entfernen.", "Le Hub l'affiche encore. La retirer aussi du Hub.", "De Hub toont hem nog. Verwijder hem ook daar.", "El Hub lo sigue mostrando. Quitelo tambien alli.", "L'Hub lo mostra ancora. Rimuovilo anche dall'Hub.", "הרכזת עדיין מציגה את השלט. יש להסירו גם שם." },
+    /* STR_UNPAIR_ANYWAY */
+    { "Unpair anyway", "Trotzdem trennen", "Dissocier quand meme", "Toch ontkoppelen", "Desvincular igual", "Dissocia comunque", "בטל צימוד בכל זאת" },
+    /* STR_TRY_AGAIN */
+    { "Try again", "Erneut versuchen", "Reessayer", "Opnieuw proberen", "Reintentar", "Riprova", "נסה שוב" },
 };
 
 /* Match the effective language: an English fallback must use English geometry too. */

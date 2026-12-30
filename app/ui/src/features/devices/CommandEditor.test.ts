@@ -548,7 +548,7 @@ describe('CommandEditor', () => {
   it('renames a Home Assistant command without a code or a hold behaviour', async () => {
     const { post } = renderEditor(lights);
     const sheet = within(dialog('Lights'));
-    expect(sheet.queryByRole('radiogroup', { name: 'Hold behavior' })).toBeNull();
+    expect(sheet.queryByRole('radiogroup', { name: 'Hold behaviour' })).toBeNull();
 
     await userEvent.type(sheet.getByLabelText('Command name'), ' on');
     await userEvent.click(sheet.getByRole('button', { name: 'Save' }));

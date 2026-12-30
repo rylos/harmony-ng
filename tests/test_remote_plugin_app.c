@@ -15,6 +15,8 @@
  *   - stop: HNG_UI_STOP, the app exits, "stopped" reported; an app that exits on its own with an
  *     error is "crashed"; an app that says exit is stopped
  *   - one app at a time, and an unknown id is refused
+ *   - an app the Hub opens over the menu, Help, the Sleep Timer screen or the Apps picker closes
+ *     them, so Back leaves the app; one that does not start leaves them open
  *   - a child of the app that left its process group (setsid()) ends with the app
  *   - the app page: the setting offers an app whose manifest says so, a swipe opens it between the
  *     activities and the running activity, it starts and stops with the page, the app hands over to
@@ -825,6 +827,34 @@ static void test_open_with(void) {
     s_nsent = 0;
 }
 
+/* ---------------------------------------------------------------- an app over an open menu */
+
+static bool menu_active(void) { return g_menu_open; }
+
+static void test_over_menus(void) {
+    static const struct { const char *name; void (*open)(void); bool (*active)(void); } over[] = {
+        { "the menu", ui_menu_open, menu_active }, { "Help", ui_help_start, ui_help_active },
+        { "the Sleep Timer screen", ui_sleep_open, ui_sleep_active }, { "the Apps picker", ui_apps_open, ui_apps_active } };
+    char what[96];
+    push_activities(false);
+    start_here("6");
+    for (size_t i = 0; i < sizeof(over) / sizeof(over[0]); i++) {
+        g_current_view = VIEW_DEVICES;
+        over[i].open();
+        snprintf(what, sizeof(what), "%s stays open when the app does not start", over[i].name);
+        CHECK(over[i].active() && remote_plugin_app_launch("nothing", 0, NULL, true) != 0 && over[i].active(), what);
+        snprintf(what, sizeof(what), "%s closes under an app", over[i].name);
+        CHECK(remote_plugin_app_launch("game", 0, NULL, true) == 0 && !over[i].active() && remote_plugin_app_foreground(), what);
+        app_gone();
+        snprintf(what, sizeof(what), "%s: the activity's page shows after the app", over[i].name);
+        CHECK(g_current_view == VIEW_DEVICES && !over[i].active(), what);
+    }
+    start_here("-1");
+    g_active_activity_id[0] = '\0';
+    clear_events();
+    s_nsent = 0;
+}
+
 int main(void) {
     if (getenv("HNG_APP_ID")) return app_main();
 
@@ -958,6 +988,7 @@ int main(void) {
     test_frames();
     test_page();
     test_open_with();
+    test_over_menus();
 
     /* a child that left the app's process group ends with the app */
     unlink(TEST_ROOT "/escaped.pid");
